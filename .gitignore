@@ -1,0 +1,17 @@
+idea.md
+doc/
+local.properties
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+*.iml
+.idea/
+__pycache__/
+*.pyc
+.env
+.env.*
+*.jks
+*.keystore
+.DS_Store
