@@ -1,9 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M34,22 L74,22 L74,86 L34,86 Z" />
-    <path android:fillColor="#0B5394"
-        android:pathData="M42,36 L66,36 L66,41 L42,41 Z M42,48 L66,48 L66,53 L42,53 Z M42,60 L60,60 L60,65 L42,65 Z" />
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back document sheet faithful to icon.jpg (#F7F6F4 on #121214) -->
+    <path
+        android:fillColor="#F7F6F4"
+        android:pathData="M33.6,27.0
+            L54.9,27.0
+            C55.4,27.0 55.9,27.2 56.2,27.5
+            L63.0,34.4
+            C63.3,34.7 63.4,35.2 63.4,35.7
+            L63.4,36.1
+            C63.4,36.8 62.9,37.3 62.2,37.3
+            L43.5,37.3
+            C42.5,37.3 41.7,38.1 41.7,39.1
+            L41.7,66.8
+            C41.7,67.5 41.2,68.0 40.5,68.0
+            L33.6,68.0
+            C32.9,68.0 32.4,67.5 32.4,66.8
+            L32.4,28.2
+            C32.4,27.5 32.9,27.0 33.6,27.0 Z" />
+
+    <!-- Front document sheet (#F7F6F4) -->
+    <path
+        android:fillColor="#F7F6F4"
+        android:pathData="M45.8,39.9
+            L66.2,39.9
+            L75.4,50.6
+            L75.4,79.7
+            C75.4,80.4 74.9,80.9 74.2,80.9
+            L45.8,80.9
+            C45.1,80.9 44.6,80.4 44.6,79.7
+            L44.6,41.1
+            C44.6,40.4 45.1,39.9 45.8,39.9 Z" />
+
+    <!-- Folded top-right corner accent (#FF5101) -->
+    <path
+        android:fillColor="#FF5101"
+        android:pathData="M66.2,39.9
+            L75.4,50.6
+            L69.6,50.6
+            C67.7,50.6 66.2,49.1 66.2,47.2
+            L66.2,39.9 Z" />
 </vector>
