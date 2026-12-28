@@ -25,8 +25,8 @@ android {
         applicationId = "com.docwallet.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 44
-        versionName = "0.4.4"
+        versionCode = 45
+        versionName = "0.4.5"
     }
 
     signingConfigs {
