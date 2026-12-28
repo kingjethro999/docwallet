@@ -232,7 +232,7 @@ fun ViewerScreenContent(
                 scrolled = true,
                 transparentWhenTop = false,
                 leadingContent = {
-                    AppleNavBackButton(label = "Documents", onClick = onBack)
+                    AppleNavBackButton(label = "Back", onClick = onBack)
                 },
                 trailingContent = {
                     AppleNavIconButton(
