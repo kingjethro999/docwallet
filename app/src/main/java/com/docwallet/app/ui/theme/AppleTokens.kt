@@ -155,6 +155,8 @@ val DarkElevatedAppleColors =
         systemGroupedBackground = Color(0xFF1C1C1E),
         secondarySystemGroupedBackground = Color(0xFF2C2C2E),
         tertiarySystemGroupedBackground = Color(0xFF3A3A3C),
+        // Apple's high-contrast dark red (4.94:1 on #2C2C2E elevated sheets/alerts).
+        destructiveText = Color(0xFFFF6961),
         barChrome = Color(0xEB2C2C2E),
     )
 
