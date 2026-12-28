@@ -4,16 +4,43 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.docwallet.app.ui.screens.AddDocumentSheet
+import com.docwallet.app.ui.screens.HomeScreen
+import com.docwallet.app.ui.screens.ViewerScreen
+import com.docwallet.app.ui.theme.AppleMotion
+import com.docwallet.app.ui.theme.AppleTheme
 
 sealed interface Screen {
     data object Home : Screen
-    data object Add : Screen
     data class Viewer(val docId: String) : Screen
 }
 
@@ -36,52 +63,139 @@ private fun App() {
     var docs by remember { mutableStateOf(store.loadAll()) }
     var query by remember { mutableStateOf("") }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var showAddSheet by remember { mutableStateOf(false) }
 
-    when (val s = screen) {
-        Screen.Home -> HomeScreen(
-            docs = docs,
-            store = store,
-            query = query,
-            onQueryChange = { query = it },
-            onAdd = { screen = Screen.Add },
-            onOpen = { screen = Screen.Viewer(it.id) }
-        )
+    val reduceMotion = AppleTheme.reduceMotion
+    val bgScale by animateFloatAsState(
+        targetValue = if (showAddSheet && !reduceMotion) 0.96f else 1f,
+        animationSpec = AppleMotion.sheetSpring(),
+        label = "sheetBgScale",
+    )
+    val bgCorner by animateDpAsState(
+        targetValue = if (showAddSheet && !reduceMotion) 14.dp else 0.dp,
+        animationSpec = AppleMotion.sheetSpring(),
+        label = "sheetBgCorner",
+    )
 
-        Screen.Add -> AddScreen(
-            docs = docs,
-            store = store,
-            onBack = { screen = Screen.Home },
-            onSaved = { saved, newDocs ->
-                docs = newDocs
-                // Land on home with the saved document already found:
-                // instant proof of the find-it-in-seconds promise.
-                query = saved.title
-                screen = Screen.Home
-            }
-        )
-
-        is Screen.Viewer -> {
-            val doc = docs.firstOrNull { it.id == s.docId }
-            if (doc == null) {
-                screen = Screen.Home
-            } else {
-                ViewerScreen(
-                    doc = doc,
-                    store = store,
-                    onBack = { screen = Screen.Home },
-                    onShown = { shown ->
-                        // Persist first (from the pre-show list), then reflect in memory.
-                        store.markShown(docs, shown.id)
-                        docs = docs.map {
-                            if (it.id == shown.id) {
-                                it.copy(lastShownAt = System.currentTimeMillis(), showCount = it.showCount + 1)
-                            } else it
-                        }
-                    },
-                    onDeleted = {
-                        docs = store.delete(docs, doc.id)
-                        screen = Screen.Home
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = bgScale
+                    scaleY = bgScale
+                }
+                .clip(RoundedCornerShape(bgCorner))
+                .background(AppleTheme.colors.systemGroupedBackground),
+        ) {
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(AppleMotion.REDUCED_FADE_MS)) togetherWith
+                            fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+                    } else if (targetState is Screen.Viewer) {
+                        (slideInHorizontally(AppleMotion.standardSpring()) { it } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(AppleMotion.standardSpring()) { -it / 4 } + fadeOut(tween(180)))
+                    } else {
+                        (slideInHorizontally(AppleMotion.standardSpring()) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                            (slideOutHorizontally(AppleMotion.standardSpring()) { it } + fadeOut(tween(180)))
                     }
+                },
+                label = "screenTransition",
+            ) { current ->
+                when (current) {
+                    Screen.Home -> HomeScreen(
+                        docs = docs,
+                        store = store,
+                        query = query,
+                        onQueryChange = { query = it },
+                        onAdd = { showAddSheet = true },
+                        onOpen = { screen = Screen.Viewer(it.id) },
+                    )
+
+                    is Screen.Viewer -> {
+                        val doc = docs.firstOrNull { it.id == current.docId }
+                        if (doc == null) {
+                            screen = Screen.Home
+                        } else {
+                            ViewerScreen(
+                                doc = doc,
+                                store = store,
+                                onBack = { screen = Screen.Home },
+                                onShown = { shown ->
+                                    store.markShown(docs, shown.id)
+                                    docs = docs.map {
+                                        if (it.id == shown.id) {
+                                            it.copy(
+                                                lastShownAt = System.currentTimeMillis(),
+                                                showCount = it.showCount + 1,
+                                            )
+                                        } else {
+                                            it
+                                        }
+                                    }
+                                },
+                                onRenamed = { newTitle, newCategory ->
+                                    docs = store.rename(docs, doc.id, newTitle, newCategory)
+                                },
+                                onDeleted = {
+                                    docs = store.delete(docs, doc.id)
+                                    screen = Screen.Home
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Dimming scrim behind modal Add Document sheet
+        AnimatedVisibility(
+            visible = showAddSheet,
+            enter = fadeIn(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 220)),
+            exit = fadeOut(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(AppleTheme.colors.scrim),
+            )
+        }
+
+        // iOS-style modal sheet presentation
+        AnimatedVisibility(
+            visible = showAddSheet,
+            enter = if (reduceMotion) {
+                fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+            } else {
+                slideInVertically(AppleMotion.sheetSpring()) { it }
+            },
+            exit = if (reduceMotion) {
+                fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+            } else {
+                slideOutVertically(AppleMotion.standardSpring()) { it }
+            },
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(top = 12.dp),
+            ) {
+                AddDocumentSheet(
+                    docs = docs,
+                    store = store,
+                    onDismiss = { showAddSheet = false },
+                    onSaved = { saved, newDocs ->
+                        docs = newDocs
+                        query = saved.title
+                        showAddSheet = false
+                    },
                 )
             }
         }
