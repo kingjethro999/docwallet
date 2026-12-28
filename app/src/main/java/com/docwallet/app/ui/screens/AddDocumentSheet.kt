@@ -97,7 +97,11 @@ fun AddDocumentSheet(
 
     val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
 
-    fun processPending(file: File, mime: String, source: String) {
+    fun processPending(
+        file: File,
+        mime: String,
+        source: String,
+    ) {
         pendingFile = file
         pendingMime = mime
         pendingSource = source
@@ -108,10 +112,11 @@ fun AddDocumentSheet(
         error = null
         scope.launch {
             ocrReading = true
-            val text = withContext(Dispatchers.IO) {
-                val bmp = previewBitmap(file, mime == "application/pdf", 1600)
-                if (bmp != null) ocrText(bmp) else ""
-            }
+            val text =
+                withContext(Dispatchers.IO) {
+                    val bmp = previewBitmap(file, mime == "application/pdf", 1600)
+                    if (bmp != null) ocrText(bmp) else ""
+                }
             ocrTextState = text
             if (text.isNotBlank()) {
                 if (title.isBlank()) title = suggestTitle(text, "Scanned document")
@@ -123,12 +128,13 @@ fun AddDocumentSheet(
         }
     }
 
-    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        val f = pendingFile
-        if (success && f != null && f.exists() && f.length() > 0) {
-            processPending(f, "image/jpeg", "scan")
+    val cameraLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            val f = pendingFile
+            if (success && f != null && f.exists() && f.length() > 0) {
+                processPending(f, "image/jpeg", "scan")
+            }
         }
-    }
 
     fun launchCamera() {
         val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
@@ -137,42 +143,46 @@ fun AddDocumentSheet(
         cameraLauncher.launch(uri)
     }
 
-    val docLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            scope.launch {
-                try {
-                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                    val ext = when (mime) {
-                        "application/pdf" -> "pdf"
-                        "image/png" -> "png"
-                        else -> "jpg"
-                    }
-                    val f = withContext(Dispatchers.IO) {
-                        val dest = File(capturesDir, "upload_${System.currentTimeMillis()}.$ext")
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            dest.outputStream().use { input.copyTo(it) }
+    val docLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    try {
+                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                        val ext =
+                            when (mime) {
+                                "application/pdf" -> "pdf"
+                                "image/png" -> "png"
+                                else -> "jpg"
+                            }
+                        val f =
+                            withContext(Dispatchers.IO) {
+                                val dest = File(capturesDir, "upload_${System.currentTimeMillis()}.$ext")
+                                context.contentResolver.openInputStream(uri)?.use { input ->
+                                    dest.outputStream().use { input.copyTo(it) }
+                                }
+                                dest
+                            }
+                        if (f.exists() && f.length() > 0) {
+                            processPending(f, mime, "upload")
+                        } else {
+                            error = "Could not read that file."
                         }
-                        dest
-                    }
-                    if (f.exists() && f.length() > 0) {
-                        processPending(f, mime, "upload")
-                    } else {
+                    } catch (_: Exception) {
                         error = "Could not read that file."
                     }
-                } catch (_: Exception) {
-                    error = "Could not read that file."
                 }
             }
         }
-    }
 
     val previewBmp by produceState<Bitmap?>(null, pendingFile?.absolutePath, pendingIsPdf) {
         val file = pendingFile
-        value = if (file != null && file.exists() && file.length() > 0) {
-            withContext(Dispatchers.IO) { previewBitmap(file, pendingIsPdf, 1200) }
-        } else {
-            null
-        }
+        value =
+            if (file != null && file.exists() && file.length() > 0) {
+                withContext(Dispatchers.IO) { previewBitmap(file, pendingIsPdf, 1200) }
+            } else {
+                null
+            }
     }
 
     BackHandler(enabled = !saving) { onDismiss() }
@@ -202,23 +212,25 @@ fun AddDocumentSheet(
             val file = pendingFile ?: return@AddDocumentSheetContent
             saving = true
             scope.launch {
-                val saved = withContext(Dispatchers.IO) {
-                    val ext = when (pendingMime) {
-                        "application/pdf" -> "pdf"
-                        "image/png" -> "png"
-                        else -> "jpg"
+                val saved =
+                    withContext(Dispatchers.IO) {
+                        val ext =
+                            when (pendingMime) {
+                                "application/pdf" -> "pdf"
+                                "image/png" -> "png"
+                                else -> "jpg"
+                            }
+                        store.save(
+                            existing = docs,
+                            bytes = file.readBytes(),
+                            ext = ext,
+                            mime = pendingMime,
+                            title = title.trim(),
+                            category = category,
+                            source = pendingSource,
+                            ocrText = ocrTextState,
+                        )
                     }
-                    store.save(
-                        existing = docs,
-                        bytes = file.readBytes(),
-                        ext = ext,
-                        mime = pendingMime,
-                        title = title.trim(),
-                        category = category,
-                        source = pendingSource,
-                        ocrText = ocrTextState,
-                    )
-                }
                 saving = false
                 onSaved(saved, listOf(saved) + docs)
             }
@@ -277,12 +289,13 @@ fun AddDocumentSheetContent(
         },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(top = 20.dp, bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(top = 20.dp, bottom = 32.dp),
         ) {
             if (!hasDocument) {
                 AppleInsetGroupedSection(
@@ -347,11 +360,12 @@ fun AddDocumentSheetContent(
                 Spacer(Modifier.height(AppleSpacing.sectionGap))
 
                 AppleInsetGroupedSection(header = "Supported Documents") {
-                    val supported = listOf(
-                        "Identity" to "Driver’s license, NIN slip, national ID, passport",
-                        "School" to "Admission letters, student IDs, matric forms",
-                        "Receipt" to "Paper receipts, invoices, payment proofs",
-                    )
+                    val supported =
+                        listOf(
+                            "Identity" to "Driver’s license, NIN slip, national ID, passport",
+                            "School" to "Admission letters, student IDs, matric forms",
+                            "Receipt" to "Paper receipts, invoices, payment proofs",
+                        )
                     supported.forEachIndexed { index, (cat, desc) ->
                         AppleListRow(
                             verticalPadding = 10.dp,
@@ -368,26 +382,29 @@ fun AddDocumentSheetContent(
             } else {
                 // Preview frame
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppleSpacing.screenMargin),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppleSpacing.screenMargin),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(220.dp)
-                            .clip(AppleRadii.grouped)
-                            .background(colors.secondarySystemGroupedBackground)
-                            .border(AppleSpacing.hairline, colors.separator, AppleRadii.grouped),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .clip(AppleRadii.grouped)
+                                .background(colors.secondarySystemGroupedBackground)
+                                .border(AppleSpacing.hairline, colors.separator, AppleRadii.grouped),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (previewBitmap != null) {
                             Image(
                                 bitmap = previewBitmap.asImageBitmap(),
                                 contentDescription = "Document preview",
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(8.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(8.dp),
                                 contentScale = ContentScale.Fit,
                             )
                         } else {
@@ -402,9 +419,10 @@ fun AddDocumentSheetContent(
                 }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = AppleSpacing.screenMargin, vertical = 4.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = AppleSpacing.screenMargin, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Spacer(Modifier.weight(1f))
@@ -434,10 +452,11 @@ fun AddDocumentSheetContent(
 
                 AppleInsetGroupedSection(header = "Details") {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = AppleSpacing.minTouchTarget)
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -463,26 +482,28 @@ fun AddDocumentSheetContent(
                                 singleLine = true,
                                 textStyle = typography.body.copy(color = colors.label),
                                 cursorBrush = SolidColor(colors.accent),
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.Words,
-                                    imeAction = ImeAction.Done,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { contentDescription = "Document title" },
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Words,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .semantics { contentDescription = "Document title" },
                             )
                         }
                         if (title.isNotEmpty()) {
                             Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = { onTitleChange("") },
-                                    )
-                                    .semantics { contentDescription = "Clear title" },
+                                modifier =
+                                    Modifier
+                                        .size(32.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = { onTitleChange("") },
+                                        ).semantics { contentDescription = "Clear title" },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

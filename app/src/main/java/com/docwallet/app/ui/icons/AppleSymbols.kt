@@ -14,27 +14,28 @@ import androidx.compose.ui.unit.dp
  * using uniform stroke weights, rounded caps, and rounded joins.
  */
 object AppleSymbols {
-
     private fun strokedIcon(
         name: String,
         strokeWidth: Float = 1.85f,
         build: PathBuilder.() -> Unit,
-    ): ImageVector = ImageVector.Builder(
-        name = name,
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            fill = null,
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = strokeWidth,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            pathBuilder = build,
-        )
-    }.build()
+    ): ImageVector =
+        ImageVector
+            .Builder(
+                name = name,
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(
+                    fill = null,
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = strokeWidth,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                    pathBuilder = build,
+                )
+            }.build()
 
     val Plus: ImageVector by lazy {
         strokedIcon("Plus", strokeWidth = 2.0f) {
@@ -74,33 +75,34 @@ object AppleSymbols {
     }
 
     val XmarkCircleFill: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "XmarkCircleFill",
-            defaultWidth = 24.dp,
-            defaultHeight = 24.dp,
-            viewportWidth = 24f,
-            viewportHeight = 24f,
-        ).apply {
-            path(fill = SolidColor(Color.Black)) {
-                moveTo(12f, 2f)
-                arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = false, 22f, 12f)
-                arcTo(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = false, 12f, 2f)
-                close()
-                moveTo(15.5f, 14.1f)
-                lineTo(14.1f, 15.5f)
-                lineTo(12f, 13.4f)
-                lineTo(9.9f, 15.5f)
-                lineTo(8.5f, 14.1f)
-                lineTo(10.6f, 12f)
-                lineTo(8.5f, 9.9f)
-                lineTo(9.9f, 8.5f)
-                lineTo(12f, 10.6f)
-                lineTo(14.1f, 8.5f)
-                lineTo(15.5f, 9.9f)
-                lineTo(13.4f, 12f)
-                close()
-            }
-        }.build()
+        ImageVector
+            .Builder(
+                name = "XmarkCircleFill",
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            ).apply {
+                path(fill = SolidColor(Color.Black)) {
+                    moveTo(12f, 2f)
+                    arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = false, 22f, 12f)
+                    arcTo(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = false, 12f, 2f)
+                    close()
+                    moveTo(15.5f, 14.1f)
+                    lineTo(14.1f, 15.5f)
+                    lineTo(12f, 13.4f)
+                    lineTo(9.9f, 15.5f)
+                    lineTo(8.5f, 14.1f)
+                    lineTo(10.6f, 12f)
+                    lineTo(8.5f, 9.9f)
+                    lineTo(9.9f, 8.5f)
+                    lineTo(12f, 10.6f)
+                    lineTo(14.1f, 8.5f)
+                    lineTo(15.5f, 9.9f)
+                    lineTo(13.4f, 12f)
+                    close()
+                }
+            }.build()
     }
 
     val Camera: ImageVector by lazy {

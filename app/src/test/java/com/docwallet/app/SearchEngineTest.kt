@@ -5,29 +5,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchEngineTest {
-
     private val now = 1_700_000_000_000L
     private val day = 24L * 60 * 60 * 1000
 
-    private fun doc(title: String, category: String, createdAt: Long, ocr: String = "", lastShownAt: Long = 0) =
-        DocItem(
-            id = title,
-            title = title,
-            category = category,
-            fileName = "f.jpg",
-            mime = "image/jpeg",
-            source = "scan",
-            createdAt = createdAt,
-            lastShownAt = lastShownAt,
-            ocrText = ocr
-        )
-
-    private val docs = listOf(
-        doc("Admission Letter", "School", now - 40 * day, ocr = "University of Lagos admission letter offer"),
-        doc("Driver's License", "Identity", now - 200 * day, ocr = "Federal Republic driving licence"),
-        doc("NIN Slip", "Identity", now - 5 * day, ocr = "National Identity Number slip"),
-        doc("Phone Receipt", "Receipt", now - 2 * day, ocr = "Samsung phone payment total 450000")
+    private fun doc(
+        title: String,
+        category: String,
+        createdAt: Long,
+        ocr: String = "",
+        lastShownAt: Long = 0,
+    ) = DocItem(
+        id = title,
+        title = title,
+        category = category,
+        fileName = "f.jpg",
+        mime = "image/jpeg",
+        source = "scan",
+        createdAt = createdAt,
+        lastShownAt = lastShownAt,
+        ocrText = ocr,
     )
+
+    private val docs =
+        listOf(
+            doc("Admission Letter", "School", now - 40 * day, ocr = "University of Lagos admission letter offer"),
+            doc("Driver's License", "Identity", now - 200 * day, ocr = "Federal Republic driving licence"),
+            doc("NIN Slip", "Identity", now - 5 * day, ocr = "National Identity Number slip"),
+            doc("Phone Receipt", "Receipt", now - 2 * day, ocr = "Samsung phone payment total 450000"),
+        )
 
     @Test
     fun naturalPhrasingFindsAdmissionLetter() {
@@ -64,9 +69,10 @@ class SearchEngineTest {
 
     @Test
     fun emptyQueryOrdersByRecentlyShown() {
-        val shown = docs.map {
-            if (it.title == "NIN Slip") it.copy(lastShownAt = now, showCount = 3) else it
-        }
+        val shown =
+            docs.map {
+                if (it.title == "NIN Slip") it.copy(lastShownAt = now, showCount = 3) else it
+            }
         val r = SearchEngine.search(shown, "", now)
         assertEquals("NIN Slip", r.first().title)
     }

@@ -11,8 +11,9 @@ import java.util.UUID
  * JSON metadata index. Everything loads into memory at launch so opening
  * and searching never wait on a network or a database query.
  */
-class DocStore(private val context: Context) {
-
+class DocStore(
+    private val context: Context,
+) {
     private val docsDir: File get() = File(context.filesDir, "docs").apply { mkdirs() }
     private val metaFile: File get() = File(context.filesDir, "docs_index.json")
 
@@ -34,7 +35,7 @@ class DocStore(private val context: Context) {
                     createdAt = o.getLong("createdAt"),
                     lastShownAt = o.optLong("lastShownAt", 0L),
                     showCount = o.optInt("showCount", 0),
-                    ocrText = o.optString("ocrText", "")
+                    ocrText = o.optString("ocrText", ""),
                 )
             }
         } catch (e: Exception) {
@@ -56,7 +57,7 @@ class DocStore(private val context: Context) {
                     .put("createdAt", d.createdAt)
                     .put("lastShownAt", d.lastShownAt)
                     .put("showCount", d.showCount)
-                    .put("ocrText", d.ocrText.take(8000))
+                    .put("ocrText", d.ocrText.take(8000)),
             )
         }
         metaFile.writeText(arr.toString())
@@ -71,43 +72,64 @@ class DocStore(private val context: Context) {
         title: String,
         category: String,
         source: String,
-        ocrText: String
+        ocrText: String,
     ): DocItem {
         val id = UUID.randomUUID().toString()
         val fileName = "$id.$ext"
         File(docsDir, fileName).writeBytes(bytes)
-        val doc = DocItem(
-            id = id,
-            title = title.ifBlank { "Untitled document" },
-            category = category,
-            fileName = fileName,
-            mime = mime,
-            source = source,
-            createdAt = System.currentTimeMillis(),
-            ocrText = ocrText
-        )
+        val doc =
+            DocItem(
+                id = id,
+                title = title.ifBlank { "Untitled document" },
+                category = category,
+                fileName = fileName,
+                mime = mime,
+                source = source,
+                createdAt = System.currentTimeMillis(),
+                ocrText = ocrText,
+            )
         persist(listOf(doc) + existing)
         return doc
     }
 
-    fun markShown(docs: List<DocItem>, docId: String) {
-        val updated = docs.map {
-            if (it.id == docId) it.copy(lastShownAt = System.currentTimeMillis(), showCount = it.showCount + 1) else it
-        }
+    fun markShown(
+        docs: List<DocItem>,
+        docId: String,
+    ) {
+        val updated =
+            docs.map {
+                if (it.id == docId) {
+                    it.copy(
+                        lastShownAt = System.currentTimeMillis(),
+                        showCount = it.showCount + 1,
+                    )
+                } else {
+                    it
+                }
+            }
         persist(updated)
     }
 
-    fun delete(docs: List<DocItem>, docId: String): List<DocItem> {
+    fun delete(
+        docs: List<DocItem>,
+        docId: String,
+    ): List<DocItem> {
         docs.firstOrNull { it.id == docId }?.let { runCatching { fileFor(it).delete() } }
         val remaining = docs.filterNot { it.id == docId }
         persist(remaining)
         return remaining
     }
 
-    fun rename(docs: List<DocItem>, docId: String, newTitle: String, newCategory: String): List<DocItem> {
-        val updated = docs.map {
-            if (it.id == docId) it.copy(title = newTitle, category = newCategory) else it
-        }
+    fun rename(
+        docs: List<DocItem>,
+        docId: String,
+        newTitle: String,
+        newCategory: String,
+    ): List<DocItem> {
+        val updated =
+            docs.map {
+                if (it.id == docId) it.copy(title = newTitle, category = newCategory) else it
+            }
         persist(updated)
         return updated
     }

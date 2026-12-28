@@ -41,7 +41,10 @@ import com.docwallet.app.ui.theme.AppleTheme
 
 sealed interface Screen {
     data object Home : Screen
-    data class Viewer(val docId: String) : Screen
+
+    data class Viewer(
+        val docId: String,
+    ) : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -78,19 +81,20 @@ private fun App() {
     )
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = bgScale
-                    scaleY = bgScale
-                }
-                .clip(RoundedCornerShape(bgCorner))
-                .background(AppleTheme.colors.systemGroupedBackground),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = bgScale
+                        scaleY = bgScale
+                    }.clip(RoundedCornerShape(bgCorner))
+                    .background(AppleTheme.colors.systemGroupedBackground),
         ) {
             AnimatedContent(
                 targetState = screen,
@@ -102,21 +106,26 @@ private fun App() {
                         (slideInHorizontally(AppleMotion.standardSpring()) { it } + fadeIn(tween(180))) togetherWith
                             (slideOutHorizontally(AppleMotion.standardSpring()) { -it / 4 } + fadeOut(tween(180)))
                     } else {
-                        (slideInHorizontally(AppleMotion.standardSpring()) { -it / 4 } + fadeIn(tween(180))) togetherWith
+                        (
+                            slideInHorizontally(
+                                AppleMotion.standardSpring(),
+                            ) { -it / 4 } + fadeIn(tween(180))
+                        ) togetherWith
                             (slideOutHorizontally(AppleMotion.standardSpring()) { it } + fadeOut(tween(180)))
                     }
                 },
                 label = "screenTransition",
             ) { current ->
                 when (current) {
-                    Screen.Home -> HomeScreen(
-                        docs = docs,
-                        store = store,
-                        query = query,
-                        onQueryChange = { query = it },
-                        onAdd = { showAddSheet = true },
-                        onOpen = { screen = Screen.Viewer(it.id) },
-                    )
+                    Screen.Home ->
+                        HomeScreen(
+                            docs = docs,
+                            store = store,
+                            query = query,
+                            onQueryChange = { query = it },
+                            onAdd = { showAddSheet = true },
+                            onOpen = { screen = Screen.Viewer(it.id) },
+                        )
 
                     is Screen.Viewer -> {
                         val doc = docs.firstOrNull { it.id == current.docId }
@@ -129,16 +138,17 @@ private fun App() {
                                 onBack = { screen = Screen.Home },
                                 onShown = { shown ->
                                     store.markShown(docs, shown.id)
-                                    docs = docs.map {
-                                        if (it.id == shown.id) {
-                                            it.copy(
-                                                lastShownAt = System.currentTimeMillis(),
-                                                showCount = it.showCount + 1,
-                                            )
-                                        } else {
-                                            it
+                                    docs =
+                                        docs.map {
+                                            if (it.id == shown.id) {
+                                                it.copy(
+                                                    lastShownAt = System.currentTimeMillis(),
+                                                    showCount = it.showCount + 1,
+                                                )
+                                            } else {
+                                                it
+                                            }
                                         }
-                                    }
                                 },
                                 onRenamed = { newTitle, newCategory ->
                                     docs = store.rename(docs, doc.id, newTitle, newCategory)
@@ -161,31 +171,35 @@ private fun App() {
             exit = fadeOut(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180)),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(AppleTheme.colors.scrim),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(AppleTheme.colors.scrim),
             )
         }
 
         // iOS-style modal sheet presentation
         AnimatedVisibility(
             visible = showAddSheet,
-            enter = if (reduceMotion) {
-                fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
-            } else {
-                slideInVertically(AppleMotion.sheetSpring()) { it }
-            },
-            exit = if (reduceMotion) {
-                fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
-            } else {
-                slideOutVertically(AppleMotion.standardSpring()) { it }
-            },
+            enter =
+                if (reduceMotion) {
+                    fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideInVertically(AppleMotion.sheetSpring()) { it }
+                },
+            exit =
+                if (reduceMotion) {
+                    fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideOutVertically(AppleMotion.standardSpring()) { it }
+                },
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .padding(top = 12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 12.dp),
             ) {
                 AddDocumentSheet(
                     docs = docs,

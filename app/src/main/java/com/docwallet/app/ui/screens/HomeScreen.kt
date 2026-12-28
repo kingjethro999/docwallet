@@ -93,9 +93,10 @@ fun HomeScreen(
         onOpen = onOpen,
         thumbnailContent = { doc ->
             val bmp by produceState<Bitmap?>(null, doc.id) {
-                value = withContext(Dispatchers.IO) {
-                    previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 400)
-                }
+                value =
+                    withContext(Dispatchers.IO) {
+                        previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 400)
+                    }
             }
             DocThumbnail(doc = doc, bitmap = bmp)
         },
@@ -131,27 +132,30 @@ fun HomeScreenContent(
         label = "largeTitleAlpha",
     )
 
-    val results = remember(docs, query, selectedCategory) {
-        val searched = SearchEngine.search(docs, query)
-        if (selectedCategory == "All") {
-            searched
-        } else {
-            searched.filter { it.category == selectedCategory }
+    val results =
+        remember(docs, query, selectedCategory) {
+            val searched = SearchEngine.search(docs, query)
+            if (selectedCategory == "All") {
+                searched
+            } else {
+                searched.filter { it.category == selectedCategory }
+            }
         }
-    }
 
-    val sectionHeader = when {
-        query.isNotBlank() || selectedCategory != "All" -> {
-            val count = results.size
-            if (count == 1) "1 Result" else "$count Results"
+    val sectionHeader =
+        when {
+            query.isNotBlank() || selectedCategory != "All" -> {
+                val count = results.size
+                if (count == 1) "1 Result" else "$count Results"
+            }
+            else -> "Ready to Show"
         }
-        else -> "Ready to Show"
-    }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.systemGroupedBackground),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(colors.systemGroupedBackground),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             AppleNavigationBar(
@@ -169,26 +173,29 @@ fun HomeScreenContent(
 
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .navigationBarsPadding(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .navigationBarsPadding(),
                 contentPadding = PaddingValues(bottom = 32.dp),
             ) {
                 item(key = "header") {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = AppleSpacing.screenMargin),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = AppleSpacing.screenMargin),
                     ) {
                         Text(
                             text = "Documents",
                             style = typography.largeTitle,
                             color = colors.label,
-                            modifier = Modifier
-                                .padding(top = 2.dp, bottom = 10.dp)
-                                .alpha(largeTitleAlpha)
-                                .semantics { heading() },
+                            modifier =
+                                Modifier
+                                    .padding(top = 2.dp, bottom = 10.dp)
+                                    .alpha(largeTitleAlpha)
+                                    .semantics { heading() },
                         )
 
                         AppleSearchBar(
@@ -223,16 +230,18 @@ fun HomeScreenContent(
                     docs.isEmpty() -> {
                         item(key = "empty_vault") {
                             Box(
-                                modifier = Modifier
-                                    .fillParentMaxHeight(0.68f)
-                                    .fillMaxWidth(),
+                                modifier =
+                                    Modifier
+                                        .fillParentMaxHeight(0.68f)
+                                        .fillMaxWidth(),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 AppleContentUnavailable(
                                     icon = AppleSymbols.DocText,
                                     title = "No Documents",
-                                    description = "Scan or import IDs, admission letters, and receipts. " +
-                                        "Everything stays offline on this device.",
+                                    description =
+                                        "Scan or import IDs, admission letters, and receipts. " +
+                                            "Everything stays offline on this device.",
                                     actionLabel = "Add Document",
                                     onAction = onAdd,
                                 )
@@ -243,16 +252,18 @@ fun HomeScreenContent(
                     results.isEmpty() -> {
                         item(key = "empty_search") {
                             Box(
-                                modifier = Modifier
-                                    .fillParentMaxHeight(0.58f)
-                                    .fillMaxWidth(),
+                                modifier =
+                                    Modifier
+                                        .fillParentMaxHeight(0.58f)
+                                        .fillMaxWidth(),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                val description = if (query.isNotBlank()) {
-                                    "No documents matched \"$query\". Try fewer words or a document type."
-                                } else {
-                                    "No documents saved in $selectedCategory yet."
-                                }
+                                val description =
+                                    if (query.isNotBlank()) {
+                                        "No documents matched \"$query\". Try fewer words or a document type."
+                                    } else {
+                                        "No documents saved in $selectedCategory yet."
+                                    }
                                 AppleContentUnavailable(
                                     icon = AppleSymbols.DocTextMagnifyingGlass,
                                     title = "No Results",
@@ -285,16 +296,17 @@ fun HomeScreenContent(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         val sourceLabel = if (doc.source == "scan") "Scan" else "Upload"
-                                        val meta = buildString {
-                                            append(doc.category)
-                                            append(" · ")
-                                            append(formatDocDate(doc.createdAt))
-                                            append(" · ")
-                                            append(sourceLabel)
-                                            if (doc.showCount > 0) {
-                                                append(" · Shown ${doc.showCount}×")
+                                        val meta =
+                                            buildString {
+                                                append(doc.category)
+                                                append(" · ")
+                                                append(formatDocDate(doc.createdAt))
+                                                append(" · ")
+                                                append(sourceLabel)
+                                                if (doc.showCount > 0) {
+                                                    append(" · Shown ${doc.showCount}×")
+                                                }
                                             }
-                                        }
                                         Text(
                                             text = meta,
                                             style = typography.footnote,
@@ -317,9 +329,10 @@ fun HomeScreenContent(
                                 style = typography.footnote,
                                 color = colors.secondaryLabel,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 20.dp, start = 16.dp, end = 16.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 20.dp, start = 16.dp, end = 16.dp),
                             )
                         }
                     }
@@ -338,32 +351,34 @@ private fun AccessibleCategoryFilterRow(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         options.forEachIndexed { index, title ->
             val isSelected = index == selectedIndex
             Box(
-                modifier = Modifier
-                    .clip(AppleRadii.pill)
-                    .background(if (isSelected) colors.accentFill else colors.tertiarySystemFill)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Tab,
-                        onClick = { onSelected(index) },
-                    )
-                    .semantics { selected = isSelected }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier =
+                    Modifier
+                        .clip(AppleRadii.pill)
+                        .background(if (isSelected) colors.accentFill else colors.tertiarySystemFill)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelected(index) },
+                        ).semantics { selected = isSelected }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = title,
-                    style = typography.footnote.copy(
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
+                    style =
+                        typography.footnote.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
                     color = if (isSelected) colors.onAccent else colors.label,
                     maxLines = 1,
                 )

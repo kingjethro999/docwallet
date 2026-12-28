@@ -96,9 +96,10 @@ fun ViewerScreen(
     LaunchedEffect(doc.id) { onShown(doc) }
 
     val bmp by produceState<Bitmap?>(null, doc.id) {
-        value = withContext(Dispatchers.IO) {
-            previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 2048)
-        }
+        value =
+            withContext(Dispatchers.IO) {
+                previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 2048)
+            }
     }
 
     ViewerScreenContent(
@@ -133,17 +134,18 @@ fun ViewerScreenContent(
     var scale by remember(doc.id) { mutableFloatStateOf(1f) }
     var offsetX by remember(doc.id) { mutableFloatStateOf(0f) }
     var offsetY by remember(doc.id) { mutableFloatStateOf(0f) }
-    val transformState = rememberTransformableState { zoomChange, offsetChange, _ ->
-        val newScale = (scale * zoomChange).coerceIn(1f, 5f)
-        scale = newScale
-        if (newScale == 1f) {
-            offsetX = 0f
-            offsetY = 0f
-        } else {
-            offsetX += offsetChange.x
-            offsetY += offsetChange.y
+    val transformState =
+        rememberTransformableState { zoomChange, offsetChange, _ ->
+            val newScale = (scale * zoomChange).coerceIn(1f, 5f)
+            scale = newScale
+            if (newScale == 1f) {
+                offsetX = 0f
+                offsetY = 0f
+            } else {
+                offsetX += offsetChange.x
+                offsetY += offsetChange.y
+            }
         }
-    }
 
     BackHandler {
         when {
@@ -159,23 +161,24 @@ fun ViewerScreenContent(
     val viewerBg = if (showChrome) colors.systemBackground else Color.Black
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(viewerBg)
-            .pointerInput(doc.id) {
-                detectTapGestures(
-                    onTap = { showChrome = !showChrome },
-                    onDoubleTap = {
-                        if (scale > 1.05f) {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        } else {
-                            scale = 2.5f
-                        }
-                    },
-                )
-            },
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(viewerBg)
+                .pointerInput(doc.id) {
+                    detectTapGestures(
+                        onTap = { showChrome = !showChrome },
+                        onDoubleTap = {
+                            if (scale > 1.05f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            } else {
+                                scale = 2.5f
+                            }
+                        },
+                    )
+                },
     ) {
         // Document canvas
         Box(
@@ -187,15 +190,15 @@ fun ViewerScreenContent(
                     Image(
                         bitmap = bitmap.asImageBitmap(),
                         contentDescription = doc.title,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = offsetX
-                                translationY = offsetY
-                            }
-                            .transformable(transformState),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationX = offsetX
+                                    translationY = offsetY
+                                }.transformable(transformState),
                         contentScale = ContentScale.Fit,
                     )
                 }
@@ -249,17 +252,19 @@ fun ViewerScreenContent(
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.barChrome),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .background(colors.barChrome),
             ) {
                 AppleHairlineDivider()
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .height(AppleSpacing.toolbarHeight)
-                        .padding(horizontal = 24.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .height(AppleSpacing.toolbarHeight)
+                            .padding(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -316,20 +321,21 @@ fun ViewerScreenContent(
     if (showActionSheet) {
         AppleActionSheet(
             title = doc.title,
-            actions = listOf(
-                AppleSheetAction("Edit Details", onClick = {
-                    showActionSheet = false
-                    showEditSheet = true
-                }),
-                AppleSheetAction("Document Info", onClick = {
-                    showActionSheet = false
-                    showInfoSheet = true
-                }),
-                AppleSheetAction("Delete Document", isDestructive = true, onClick = {
-                    showActionSheet = false
-                    showDeleteDialog = true
-                }),
-            ),
+            actions =
+                listOf(
+                    AppleSheetAction("Edit Details", onClick = {
+                        showActionSheet = false
+                        showEditSheet = true
+                    }),
+                    AppleSheetAction("Document Info", onClick = {
+                        showActionSheet = false
+                        showInfoSheet = true
+                    }),
+                    AppleSheetAction("Delete Document", isDestructive = true, onClick = {
+                        showActionSheet = false
+                        showDeleteDialog = true
+                    }),
+                ),
             onDismissRequest = { showActionSheet = false },
         )
     }
@@ -338,29 +344,31 @@ fun ViewerScreenContent(
         AppleAlertDialog(
             title = "Delete Document?",
             message = "\"${doc.title}\" will be permanently removed from this device.",
-            actions = listOf(
-                AppleAlertAction(
-                    label = "Cancel",
-                    isPreferred = true,
-                    onClick = { showDeleteDialog = false },
+            actions =
+                listOf(
+                    AppleAlertAction(
+                        label = "Cancel",
+                        isPreferred = true,
+                        onClick = { showDeleteDialog = false },
+                    ),
+                    AppleAlertAction(
+                        label = "Delete",
+                        isDestructive = true,
+                        onClick = {
+                            showDeleteDialog = false
+                            onDeleted()
+                        },
+                    ),
                 ),
-                AppleAlertAction(
-                    label = "Delete",
-                    isDestructive = true,
-                    onClick = {
-                        showDeleteDialog = false
-                        onDeleted()
-                    },
-                ),
-            ),
             onDismissRequest = { showDeleteDialog = false },
         )
     }
 }
 
-private fun tweenOrZero(reduceMotion: Boolean) = androidx.compose.animation.core.tween<Float>(
-    durationMillis = if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180,
-)
+private fun tweenOrZero(reduceMotion: Boolean) =
+    androidx.compose.animation.core.tween<Float>(
+        durationMillis = if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180,
+    )
 
 @Composable
 private fun DocumentInfoSheet(
@@ -378,11 +386,12 @@ private fun DocumentInfoSheet(
         },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(top = 20.dp, bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(top = 20.dp, bottom = 32.dp),
         ) {
             AppleInsetGroupedSection(header = "Summary") {
                 InfoRow("Title", doc.title)
@@ -415,14 +424,18 @@ private fun DocumentInfoSheet(
 }
 
 @Composable
-private fun InfoRow(label: String, value: String) {
+private fun InfoRow(
+    label: String,
+    value: String,
+) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = AppleSpacing.minTouchTarget)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = AppleSpacing.minTouchTarget)
+                .padding(horizontal = 16.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -456,19 +469,21 @@ private fun EditDetailsSheet(
         },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .navigationBarsPadding()
-                .padding(top = 20.dp, bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(top = 20.dp, bottom = 32.dp),
         ) {
             AppleInsetGroupedSection(header = "Title") {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = AppleSpacing.minTouchTarget)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = AppleSpacing.minTouchTarget)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicTextField(
@@ -477,25 +492,27 @@ private fun EditDetailsSheet(
                         singleLine = true,
                         textStyle = typography.body.copy(color = colors.label),
                         cursorBrush = SolidColor(colors.accent),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Done,
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .semantics { contentDescription = "Document title" },
+                        keyboardOptions =
+                            KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Done,
+                            ),
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .semantics { contentDescription = "Document title" },
                     )
                     if (title.isNotEmpty()) {
                         Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = { title = "" },
-                                )
-                                .semantics { contentDescription = "Clear title" },
+                            modifier =
+                                Modifier
+                                    .size(32.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { title = "" },
+                                    ).semantics { contentDescription = "Clear title" },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

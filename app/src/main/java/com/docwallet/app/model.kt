@@ -11,7 +11,7 @@ data class DocItem(
     val createdAt: Long,
     var lastShownAt: Long = 0L,
     var showCount: Int = 0,
-    var ocrText: String = ""
+    var ocrText: String = "",
 )
 
 object Categories {
@@ -25,12 +25,23 @@ object Categories {
             containsAny(t, "receipt", "payment", "paid", "total amount", "invoice") -> "Receipt"
             containsAny(
                 t,
-                "driver's license", "drivers license", "driving licence", "driver licence",
-                "national identity", "nin", "national identification", "voter", "passport", "identity card"
+                "driver's license",
+                "drivers license",
+                "driving licence",
+                "driver licence",
+                "national identity",
+                "nin",
+                "national identification",
+                "voter",
+                "passport",
+                "identity card",
             ) -> "Identity"
             else -> "Other"
         }
     }
 
-    private fun containsAny(text: String, vararg needles: String) = needles.any { text.contains(it) }
+    private fun containsAny(
+        text: String,
+        vararg needles: String,
+    ) = needles.any { text.contains(it) }
 }

@@ -103,11 +103,12 @@ fun AppleHairlineDivider(
     color: Color = AppleTheme.colors.separator,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = startIndent, end = endIndent)
-            .height(AppleSpacing.hairline)
-            .background(color),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = startIndent, end = endIndent)
+                .height(AppleSpacing.hairline)
+                .background(color),
     )
 }
 
@@ -127,11 +128,12 @@ fun AppleNavigationBar(
     val typography = AppleTheme.typography
     val reduceMotion = AppleTheme.reduceMotion
     val bgColor by animateColorAsState(
-        targetValue = when {
-            scrolled -> colors.barChrome
-            transparentWhenTop -> Color.Transparent
-            else -> colors.barChrome
-        },
+        targetValue =
+            when {
+                scrolled -> colors.barChrome
+                transparentWhenTop -> Color.Transparent
+                else -> colors.barChrome
+            },
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
         label = "navBarBg",
     )
@@ -142,16 +144,18 @@ fun AppleNavigationBar(
     )
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(bgColor)
-            .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(bgColor)
+                .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(AppleSpacing.navBarHeight)
-                .padding(horizontal = AppleSpacing.compactGap),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(AppleSpacing.navBarHeight)
+                    .padding(horizontal = AppleSpacing.compactGap),
         ) {
             Row(
                 modifier = Modifier.align(Alignment.CenterStart),
@@ -160,10 +164,11 @@ fun AppleNavigationBar(
             )
 
             Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = 76.dp)
-                    .alpha(titleAlpha),
+                modifier =
+                    Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 76.dp)
+                        .alpha(titleAlpha),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -207,16 +212,16 @@ fun AppleNavBackButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Row(
-        modifier = modifier
-            .heightIn(min = AppleSpacing.minTouchTarget)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = 4.dp)
-            .alpha(if (pressed) 0.45f else 1f),
+        modifier =
+            modifier
+                .heightIn(min = AppleSpacing.minTouchTarget)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(horizontal = 4.dp)
+                .alpha(if (pressed) 0.45f else 1f),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -247,22 +252,23 @@ fun AppleNavTextButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val effectiveColor = when {
-        !enabled -> colors.tertiaryLabel
-        else -> tint
-    }
+    val effectiveColor =
+        when {
+            !enabled -> colors.tertiaryLabel
+            else -> tint
+        }
     Box(
-        modifier = modifier
-            .heightIn(min = AppleSpacing.minTouchTarget)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = 8.dp)
-            .alpha(if (pressed && enabled) 0.45f else 1f),
+        modifier =
+            modifier
+                .heightIn(min = AppleSpacing.minTouchTarget)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(horizontal = 8.dp)
+                .alpha(if (pressed && enabled) 0.45f else 1f),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -287,17 +293,17 @@ fun AppleNavIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
-        modifier = modifier
-            .size(AppleSpacing.minTouchTarget)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .semantics { this.contentDescription = contentDescription }
-            .alpha(if (pressed && enabled) 0.45f else 1f),
+        modifier =
+            modifier
+                .size(AppleSpacing.minTouchTarget)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).semantics { this.contentDescription = contentDescription }
+                .alpha(if (pressed && enabled) 0.45f else 1f),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -327,12 +333,13 @@ fun AppleSearchBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier
-                .weight(1f)
-                .height(AppleSpacing.searchBarHeight)
-                .clip(AppleRadii.search)
-                .background(colors.tertiarySystemFill)
-                .padding(horizontal = 8.dp),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .height(AppleSpacing.searchBarHeight)
+                    .clip(AppleRadii.search)
+                    .background(colors.tertiarySystemFill)
+                    .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -363,23 +370,24 @@ fun AppleSearchBar(
                     cursorBrush = SolidColor(colors.accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = placeholder },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { focused = it.isFocused }
+                            .semantics { contentDescription = placeholder },
                 )
             }
             if (query.isNotEmpty()) {
                 Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Button,
-                            onClick = { onQueryChange("") },
-                        )
-                        .semantics { contentDescription = "Clear search" },
+                    modifier =
+                        Modifier
+                            .size(32.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onQueryChange("") },
+                            ).semantics { contentDescription = "Clear search" },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -422,12 +430,13 @@ fun AppleSegmentedControl(
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(AppleSpacing.segmentedHeight)
-            .clip(AppleRadii.segmentedTrack)
-            .background(colors.tertiarySystemFill)
-            .padding(2.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(AppleSpacing.segmentedHeight)
+                .clip(AppleRadii.segmentedTrack)
+                .background(colors.tertiarySystemFill)
+                .padding(2.dp),
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
         val thumbOffset by animateDpAsState(
@@ -437,36 +446,38 @@ fun AppleSegmentedControl(
         )
 
         Box(
-            modifier = Modifier
-                .offset(x = thumbOffset)
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .shadow(elevation = 1.dp, shape = AppleRadii.segmentedThumb, clip = false)
-                .clip(AppleRadii.segmentedThumb)
-                .background(colors.segmentedThumb),
+            modifier =
+                Modifier
+                    .offset(x = thumbOffset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .shadow(elevation = 1.dp, shape = AppleRadii.segmentedThumb, clip = false)
+                    .clip(AppleRadii.segmentedThumb)
+                    .background(colors.segmentedThumb),
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { index, title ->
                 val isSelected = index == safeIndex
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onSelected(index) },
-                        )
-                        .semantics { selected = isSelected },
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelected(index) },
+                            ).semantics { selected = isSelected },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = title,
-                        style = typography.footnote.copy(
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
+                        style =
+                            typography.footnote.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            ),
                         color = colors.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -487,25 +498,28 @@ fun AppleInsetGroupedSection(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = AppleSpacing.screenMargin),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppleSpacing.screenMargin),
     ) {
         if (!header.isNullOrBlank()) {
             Text(
                 text = header.uppercase(),
                 style = typography.footnote,
                 color = colors.secondaryLabel,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-                    .semantics { heading() },
+                modifier =
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                        .semantics { heading() },
             )
         }
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(AppleRadii.grouped)
-                .background(colors.secondarySystemGroupedBackground),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(AppleRadii.grouped)
+                    .background(colors.secondarySystemGroupedBackground),
             content = content,
         )
         if (!footer.isNullOrBlank()) {
@@ -535,23 +549,23 @@ fun AppleListRow(
     val bgColor = if (pressed && onClick != null) colors.systemFill else Color.Transparent
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppleSpacing.minTouchTarget)
-            .background(bgColor)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = AppleSpacing.minTouchTarget)
+                .background(bgColor)
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).padding(horizontal = 16.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -596,24 +610,23 @@ fun ApplePrimaryButton(
         label = "primaryBtnScale",
     )
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppleSpacing.primaryButtonHeight)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(AppleRadii.button)
-            .background(if (enabled) colors.accentFill else colors.tertiarySystemFill)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled && !loading,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .alpha(if (pressed && enabled && !loading) 0.85f else 1f)
-            .padding(horizontal = 20.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = AppleSpacing.primaryButtonHeight)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(AppleRadii.button)
+                .background(if (enabled) colors.accentFill else colors.tertiarySystemFill)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled && !loading,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).alpha(if (pressed && enabled && !loading) 0.85f else 1f)
+                .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (loading) {
@@ -640,20 +653,20 @@ fun AppleSecondaryButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppleSpacing.primaryButtonHeight)
-            .clip(AppleRadii.button)
-            .background(colors.accentSoft)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .alpha(if (pressed && enabled) 0.65f else 1f)
-            .padding(horizontal = 20.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = AppleSpacing.primaryButtonHeight)
+                .clip(AppleRadii.button)
+                .background(colors.accentSoft)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).alpha(if (pressed && enabled) 0.65f else 1f)
+                .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -676,20 +689,20 @@ fun AppleDestructiveButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppleSpacing.primaryButtonHeight)
-            .clip(AppleRadii.button)
-            .background(colors.secondarySystemGroupedBackground)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .alpha(if (pressed && enabled) 0.55f else 1f)
-            .padding(horizontal = 20.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = AppleSpacing.primaryButtonHeight)
+                .clip(AppleRadii.button)
+                .background(colors.secondarySystemGroupedBackground)
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).alpha(if (pressed && enabled) 0.55f else 1f)
+                .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -710,26 +723,29 @@ fun AppleActivityIndicator(
 ) {
     val reduceMotion = AppleTheme.reduceMotion
     val spokeCount = 12
-    val phase = if (reduceMotion) {
-        0f
-    } else {
-        val transition = rememberInfiniteTransition(label = "appleSpinner")
-        val value by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = spokeCount.toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "spinnerPhase",
-        )
-        value
-    }
+    val phase =
+        if (reduceMotion) {
+            0f
+        } else {
+            val transition = rememberInfiniteTransition(label = "appleSpinner")
+            val value by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = spokeCount.toFloat(),
+                animationSpec =
+                    infiniteRepeatable(
+                        animation = tween(durationMillis = 900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                label = "spinnerPhase",
+            )
+            value
+        }
 
     Canvas(
-        modifier = modifier
-            .size(size)
-            .semantics { contentDescription = "Loading" },
+        modifier =
+            modifier
+                .size(size)
+                .semantics { contentDescription = "Loading" },
     ) {
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
         val radius = this.size.minDimension / 2f
@@ -740,11 +756,12 @@ fun AppleActivityIndicator(
         for (i in 0 until spokeCount) {
             val angle = (i * 360f / spokeCount - 90f) * PI.toFloat() / 180f
             val dist = ((i - phase.toInt()) % spokeCount + spokeCount) % spokeCount
-            val alpha = if (reduceMotion) {
-                0.35f + 0.55f * (i.toFloat() / spokeCount)
-            } else {
-                1f - (dist.toFloat() / spokeCount) * 0.80f
-            }
+            val alpha =
+                if (reduceMotion) {
+                    0.35f + 0.55f * (i.toFloat() / spokeCount)
+                } else {
+                    1f - (dist.toFloat() / spokeCount) * 0.80f
+                }
             drawLine(
                 color = color.copy(alpha = alpha.coerceIn(0.2f, 1f)),
                 start = Offset(center.x + cos(angle) * innerR, center.y + sin(angle) * innerR),
@@ -778,10 +795,11 @@ fun AppleAlertDialog(
             val colors = AppleTheme.colors
             val typography = AppleTheme.typography
             Column(
-                modifier = Modifier
-                    .width(AppleSpacing.alertWidth)
-                    .clip(AppleRadii.alert)
-                    .background(colors.secondarySystemGroupedBackground),
+                modifier =
+                    Modifier
+                        .width(AppleSpacing.alertWidth)
+                        .clip(AppleRadii.alert)
+                        .background(colors.secondarySystemGroupedBackground),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
@@ -811,15 +829,16 @@ fun AppleAlertDialog(
                         actions.forEachIndexed { index, action ->
                             val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
                             Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = action.onClick,
-                                    ),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = action.onClick,
+                                        ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -831,10 +850,11 @@ fun AppleAlertDialog(
                             }
                             if (index == 0) {
                                 Box(
-                                    modifier = Modifier
-                                        .width(AppleSpacing.hairline)
-                                        .fillMaxHeight()
-                                        .background(colors.separator),
+                                    modifier =
+                                        Modifier
+                                            .width(AppleSpacing.hairline)
+                                            .fillMaxHeight()
+                                            .background(colors.separator),
                                 )
                             }
                         }
@@ -843,15 +863,16 @@ fun AppleAlertDialog(
                     actions.forEachIndexed { index, action ->
                         val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = AppleSpacing.minTouchTarget)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    role = Role.Button,
-                                    onClick = action.onClick,
-                                ),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = AppleSpacing.minTouchTarget)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = action.onClick,
+                                    ),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -892,33 +913,35 @@ fun AppleActionSheet(
             val colors = AppleTheme.colors
             val typography = AppleTheme.typography
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(colors.scrim)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismissRequest,
-                    )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 420.dp)
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.scrim)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = {},
-                        ),
+                            onClick = onDismissRequest,
+                        ).navigationBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(AppleRadii.actionSheet)
-                            .background(colors.secondarySystemGroupedBackground),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(AppleRadii.actionSheet)
+                                .background(colors.secondarySystemGroupedBackground),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         if (!title.isNullOrBlank()) {
@@ -934,15 +957,16 @@ fun AppleActionSheet(
                         actions.forEachIndexed { index, action ->
                             val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 56.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = action.onClick,
-                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 56.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            role = Role.Button,
+                                            onClick = action.onClick,
+                                        ),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -961,17 +985,18 @@ fun AppleActionSheet(
                     Spacer(Modifier.height(8.dp))
 
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .clip(AppleRadii.actionSheet)
-                            .background(colors.secondarySystemGroupedBackground)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Button,
-                                onClick = onDismissRequest,
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clip(AppleRadii.actionSheet)
+                                .background(colors.secondarySystemGroupedBackground)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onDismissRequest,
+                                ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -998,22 +1023,25 @@ fun AppleSheetContainer(
     AppleElevatedSurface {
         val colors = AppleTheme.colors
         Column(
-            modifier = modifier
-                .fillMaxSize()
-                .clip(AppleRadii.sheetTop)
-                .background(colors.systemGroupedBackground),
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .clip(AppleRadii.sheetTop)
+                    .background(colors.systemGroupedBackground),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 2.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 2.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(width = AppleSpacing.grabberWidth, height = AppleSpacing.grabberHeight)
-                        .clip(AppleRadii.pill)
-                        .background(colors.systemGray3),
+                    modifier =
+                        Modifier
+                            .size(width = AppleSpacing.grabberWidth, height = AppleSpacing.grabberHeight)
+                            .clip(AppleRadii.pill)
+                            .background(colors.systemGray3),
                 )
             }
             AppleNavigationBar(
@@ -1025,9 +1053,10 @@ fun AppleSheetContainer(
                 trailingContent = trailingContent,
             )
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                 content = content,
             )
         }
@@ -1046,9 +1075,10 @@ fun AppleContentUnavailable(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -1095,12 +1125,13 @@ fun categoryColor(category: String): Color {
     }
 }
 
-fun categorySymbol(category: String): ImageVector = when (category) {
-    "Identity" -> AppleSymbols.PersonTextRectangle
-    "School" -> AppleSymbols.GraduationCap
-    "Receipt" -> AppleSymbols.Receipt
-    else -> AppleSymbols.Folder
-}
+fun categorySymbol(category: String): ImageVector =
+    when (category) {
+        "Identity" -> AppleSymbols.PersonTextRectangle
+        "School" -> AppleSymbols.GraduationCap
+        "Receipt" -> AppleSymbols.Receipt
+        else -> AppleSymbols.Folder
+    }
 
 @Composable
 fun AppleCategoryBadge(
@@ -1111,10 +1142,11 @@ fun AppleCategoryBadge(
     iconOverride: ImageVector? = null,
 ) {
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(AppleRadii.categoryBadge)
-            .background(tintOverride ?: categoryColor(category)),
+        modifier =
+            modifier
+                .size(size)
+                .clip(AppleRadii.categoryBadge)
+                .background(tintOverride ?: categoryColor(category)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -1138,18 +1170,18 @@ fun AppleInlineBanner(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(AppleRadii.grouped)
-            .background(
-                if (isError) {
-                    colors.destructiveText.copy(alpha = 0.12f)
-                } else {
-                    colors.secondarySystemGroupedBackground
-                },
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(AppleRadii.grouped)
+                .background(
+                    if (isError) {
+                        colors.destructiveText.copy(alpha = 0.12f)
+                    } else {
+                        colors.secondarySystemGroupedBackground
+                    },
+                ).padding(horizontal = 14.dp, vertical = 12.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
@@ -1183,11 +1215,12 @@ fun DocThumbnail(
 ) {
     val colors = AppleTheme.colors
     Box(
-        modifier = modifier
-            .size(width = 44.dp, height = 56.dp)
-            .clip(AppleRadii.thumbnail)
-            .background(colors.tertiarySystemFill)
-            .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.thumbnail),
+        modifier =
+            modifier
+                .size(width = 44.dp, height = 56.dp)
+                .clip(AppleRadii.thumbnail)
+                .background(colors.tertiarySystemFill)
+                .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.thumbnail),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {

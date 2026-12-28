@@ -11,35 +11,55 @@ package com.docwallet.app
  * Everything runs in memory over a small personal index, so results are instant.
  */
 object SearchEngine {
-
-    private val stopWords = setOf(
-        "my", "the", "a", "an", "of", "for", "to", "show", "find", "please",
-        "document", "doc", "file", "that", "this", "i", "me", "saved", "scanned", "uploaded"
-    )
+    private val stopWords =
+        setOf(
+            "my",
+            "the",
+            "a",
+            "an",
+            "of",
+            "for",
+            "to",
+            "show",
+            "find",
+            "please",
+            "document",
+            "doc",
+            "file",
+            "that",
+            "this",
+            "i",
+            "me",
+            "saved",
+            "scanned",
+            "uploaded",
+        )
 
     /** Words that mean the same thing to a user, whichever they typed. */
-    private val synonyms: Map<String, Set<String>> = mapOf(
-        "license" to setOf("license", "licence", "driving", "driver", "drivers"),
-        "licence" to setOf("license", "licence", "driving", "driver", "drivers"),
-        "driver" to setOf("driver", "drivers", "driving", "license", "licence"),
-        "drivers" to setOf("driver", "drivers", "driving", "license", "licence"),
-        "nin" to setOf("nin", "national", "identity", "identification"),
-        "id" to setOf("id", "identity", "identification", "national"),
-        "identity" to setOf("identity", "id", "national", "nin"),
-        "identification" to setOf("identification", "identity", "id", "national"),
-        "national" to setOf("national", "identity", "nin", "id"),
-        "admission" to setOf("admission", "letter", "student", "school"),
-        "student" to setOf("student", "school", "admission", "university", "college"),
-        "school" to setOf("school", "student", "admission", "university", "college"),
-        "letter" to setOf("letter", "admission"),
-        "receipt" to setOf("receipt", "payment", "paid", "invoice", "proof"),
-        "payment" to setOf("payment", "receipt", "paid", "proof"),
-        "paid" to setOf("paid", "payment", "receipt"),
-        "invoice" to setOf("invoice", "receipt", "payment")
-    )
+    private val synonyms: Map<String, Set<String>> =
+        mapOf(
+            "license" to setOf("license", "licence", "driving", "driver", "drivers"),
+            "licence" to setOf("license", "licence", "driving", "driver", "drivers"),
+            "driver" to setOf("driver", "drivers", "driving", "license", "licence"),
+            "drivers" to setOf("driver", "drivers", "driving", "license", "licence"),
+            "nin" to setOf("nin", "national", "identity", "identification"),
+            "id" to setOf("id", "identity", "identification", "national"),
+            "identity" to setOf("identity", "id", "national", "nin"),
+            "identification" to setOf("identification", "identity", "id", "national"),
+            "national" to setOf("national", "identity", "nin", "id"),
+            "admission" to setOf("admission", "letter", "student", "school"),
+            "student" to setOf("student", "school", "admission", "university", "college"),
+            "school" to setOf("school", "student", "admission", "university", "college"),
+            "letter" to setOf("letter", "admission"),
+            "receipt" to setOf("receipt", "payment", "paid", "invoice", "proof"),
+            "payment" to setOf("payment", "receipt", "paid", "proof"),
+            "paid" to setOf("paid", "payment", "receipt"),
+            "invoice" to setOf("invoice", "receipt", "payment"),
+        )
 
     fun tokenize(text: String): List<String> =
-        text.lowercase()
+        text
+            .lowercase()
             .replace(Regex("[^a-z0-9]+"), " ")
             .split(" ")
             .filter { it.isNotBlank() }
@@ -49,13 +69,17 @@ object SearchEngine {
      * most recently shown first, then most frequently shown, then newest.
      * Runs synchronously over the in-memory index — no debounce delay needed.
      */
-    fun search(docs: List<DocItem>, query: String, now: Long = System.currentTimeMillis()): List<DocItem> {
+    fun search(
+        docs: List<DocItem>,
+        query: String,
+        now: Long = System.currentTimeMillis(),
+    ): List<DocItem> {
         val rawTokens = tokenize(query)
         if (rawTokens.isEmpty()) {
             return docs.sortedWith(
                 compareByDescending<DocItem> { it.lastShownAt }
                     .thenByDescending { it.showCount }
-                    .thenByDescending { it.createdAt }
+                    .thenByDescending { it.createdAt },
             )
         }
 
@@ -70,9 +94,8 @@ object SearchEngine {
             .sortedWith(
                 compareByDescending<Pair<DocItem, Int>> { it.second }
                     .thenByDescending { it.first.lastShownAt }
-                    .thenByDescending { it.first.createdAt }
-            )
-            .map { it.first }
+                    .thenByDescending { it.first.createdAt },
+            ).map { it.first }
     }
 
     private fun expand(tokens: List<String>): Set<String> {
@@ -85,7 +108,10 @@ object SearchEngine {
     }
 
     /** Returns an inclusive epoch-ms range when the query mentions a loose date, else null. */
-    private fun dateHint(tokens: List<String>, now: Long): LongRange? {
+    private fun dateHint(
+        tokens: List<String>,
+        now: Long,
+    ): LongRange? {
         val day = 24L * 60 * 60 * 1000
         val text = tokens.joinToString(" ")
         return when {
@@ -98,7 +124,11 @@ object SearchEngine {
         }
     }
 
-    private fun score(doc: DocItem, queryTokens: Set<String>, dateHint: LongRange?): Int {
+    private fun score(
+        doc: DocItem,
+        queryTokens: Set<String>,
+        dateHint: LongRange?,
+    ): Int {
         var total = 0
         val titleTokens = tokenize(doc.title)
         val categoryTokens = tokenize(doc.category)
@@ -116,7 +146,13 @@ object SearchEngine {
         return total
     }
 
-    private fun bestMatch(query: String, tokens: List<String>, exact: Int, prefix: Int, fuzzy: Int): Int {
+    private fun bestMatch(
+        query: String,
+        tokens: List<String>,
+        exact: Int,
+        prefix: Int,
+        fuzzy: Int,
+    ): Int {
         var best = 0
         for (t in tokens) {
             val s = tokenMatchScore(query, t, exact, prefix, fuzzy)
@@ -126,20 +162,33 @@ object SearchEngine {
         return best
     }
 
-    private fun tokenMatchScore(query: String, token: String, exact: Int, prefix: Int, fuzzy: Int): Int = when {
-        query == token -> exact
-        token.startsWith(query) || query.startsWith(token) -> prefix
-        fuzzyMatch(query, token) -> fuzzy
-        else -> 0
-    }
+    private fun tokenMatchScore(
+        query: String,
+        token: String,
+        exact: Int,
+        prefix: Int,
+        fuzzy: Int,
+    ): Int =
+        when {
+            query == token -> exact
+            token.startsWith(query) || query.startsWith(token) -> prefix
+            fuzzyMatch(query, token) -> fuzzy
+            else -> 0
+        }
 
-    private fun fuzzyMatch(a: String, b: String): Boolean {
+    private fun fuzzyMatch(
+        a: String,
+        b: String,
+    ): Boolean {
         if (kotlin.math.abs(a.length - b.length) > 2) return false
         val allowed = if (minOf(a.length, b.length) <= 4) 1 else 2
         return levenshtein(a, b) <= allowed
     }
 
-    private fun levenshtein(a: String, b: String): Int {
+    private fun levenshtein(
+        a: String,
+        b: String,
+    ): Int {
         if (a == b) return 0
         var prev = IntArray(b.length + 1) { it }
         for (i in 1..a.length) {

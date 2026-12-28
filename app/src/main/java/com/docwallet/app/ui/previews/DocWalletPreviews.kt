@@ -20,54 +20,55 @@ import com.docwallet.app.ui.theme.AppleTheme
 private const val SAMPLE_NOW = 1_798_496_522_000L
 private const val DAY_MS = 24L * 60L * 60L * 1000L
 
-private val sampleDocs = listOf(
-    DocItem(
-        id = "1",
-        title = "Admission Letter — Computer Science",
-        category = "School",
-        fileName = "admission.pdf",
-        mime = "application/pdf",
-        source = "scan",
-        createdAt = SAMPLE_NOW - 12 * DAY_MS,
-        lastShownAt = SAMPLE_NOW - 3_600_000L,
-        showCount = 6,
-        ocrText = "University of Lagos offer of provisional admission B.Sc Computer Science",
-    ),
-    DocItem(
-        id = "2",
-        title = "NIN Slip",
-        category = "Identity",
-        fileName = "nin.jpg",
-        mime = "image/jpeg",
-        source = "scan",
-        createdAt = SAMPLE_NOW - 30 * DAY_MS,
-        lastShownAt = SAMPLE_NOW - 2 * DAY_MS,
-        showCount = 3,
-        ocrText = "National Identity Management Commission NIN slip",
-    ),
-    DocItem(
-        id = "3",
-        title = "Driver’s License",
-        category = "Identity",
-        fileName = "license.jpg",
-        mime = "image/jpeg",
-        source = "upload",
-        createdAt = SAMPLE_NOW - 90 * DAY_MS,
-        lastShownAt = SAMPLE_NOW - 14 * DAY_MS,
-        showCount = 1,
-        ocrText = "Federal Republic driving licence class B",
-    ),
-    DocItem(
-        id = "4",
-        title = "School Fees Receipt — 2026",
-        category = "Receipt",
-        fileName = "receipt.pdf",
-        mime = "application/pdf",
-        source = "upload",
-        createdAt = SAMPLE_NOW - 4 * DAY_MS,
-        ocrText = "Payment receipt tuition total paid ₦145,000",
-    ),
-)
+private val sampleDocs =
+    listOf(
+        DocItem(
+            id = "1",
+            title = "Admission Letter — Computer Science",
+            category = "School",
+            fileName = "admission.pdf",
+            mime = "application/pdf",
+            source = "scan",
+            createdAt = SAMPLE_NOW - 12 * DAY_MS,
+            lastShownAt = SAMPLE_NOW - 3_600_000L,
+            showCount = 6,
+            ocrText = "University of Lagos offer of provisional admission B.Sc Computer Science",
+        ),
+        DocItem(
+            id = "2",
+            title = "NIN Slip",
+            category = "Identity",
+            fileName = "nin.jpg",
+            mime = "image/jpeg",
+            source = "scan",
+            createdAt = SAMPLE_NOW - 30 * DAY_MS,
+            lastShownAt = SAMPLE_NOW - 2 * DAY_MS,
+            showCount = 3,
+            ocrText = "National Identity Management Commission NIN slip",
+        ),
+        DocItem(
+            id = "3",
+            title = "Driver’s License",
+            category = "Identity",
+            fileName = "license.jpg",
+            mime = "image/jpeg",
+            source = "upload",
+            createdAt = SAMPLE_NOW - 90 * DAY_MS,
+            lastShownAt = SAMPLE_NOW - 14 * DAY_MS,
+            showCount = 1,
+            ocrText = "Federal Republic driving licence class B",
+        ),
+        DocItem(
+            id = "4",
+            title = "School Fees Receipt — 2026",
+            category = "Receipt",
+            fileName = "receipt.pdf",
+            mime = "application/pdf",
+            source = "upload",
+            createdAt = SAMPLE_NOW - 4 * DAY_MS,
+            ocrText = "Payment receipt tuition total paid ₦145,000",
+        ),
+    )
 
 @Preview(name = "Home Empty Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
@@ -170,10 +171,11 @@ fun HomeSearchDarkPreview() {
 fun AddInitialLightPreview() {
     AppleTheme(darkTheme = false, reduceMotion = true) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppleTheme.colors.scrim)
-                .padding(top = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(AppleTheme.colors.scrim)
+                    .padding(top = 28.dp),
         ) {
             AddDocumentSheetContent(
                 hasDocument = false,
@@ -201,10 +203,11 @@ fun AddInitialLightPreview() {
 fun AddInitialDarkPreview() {
     AppleTheme(darkTheme = true, reduceMotion = true) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppleTheme.colors.scrim)
-                .padding(top = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(AppleTheme.colors.scrim)
+                    .padding(top = 28.dp),
         ) {
             AddDocumentSheetContent(
                 hasDocument = false,
@@ -232,10 +235,11 @@ fun AddInitialDarkPreview() {
 fun AddLoadedLightPreview() {
     AppleTheme(darkTheme = false, reduceMotion = true) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppleTheme.colors.scrim)
-                .padding(top = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(AppleTheme.colors.scrim)
+                    .padding(top = 28.dp),
         ) {
             AddDocumentSheetContent(
                 hasDocument = true,
@@ -263,10 +267,11 @@ fun AddLoadedLightPreview() {
 fun AddLoadedDarkPreview() {
     AppleTheme(darkTheme = true, reduceMotion = true) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(AppleTheme.colors.scrim)
-                .padding(top = 28.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(AppleTheme.colors.scrim)
+                    .padding(top = 28.dp),
         ) {
             AddDocumentSheetContent(
                 hasDocument = true,
@@ -335,10 +340,11 @@ fun AlertAndSheetLightPreview() {
         AppleAlertDialog(
             title = "Delete Document?",
             message = "\"NIN Slip\" will be permanently removed from this device.",
-            actions = listOf(
-                AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
-                AppleAlertAction(label = "Delete", isDestructive = true, onClick = {}),
-            ),
+            actions =
+                listOf(
+                    AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
+                    AppleAlertAction(label = "Delete", isDestructive = true, onClick = {}),
+                ),
             onDismissRequest = {},
         )
     }
@@ -360,10 +366,11 @@ fun AlertAndSheetDarkPreview() {
         AppleAlertDialog(
             title = "Delete Document?",
             message = "\"NIN Slip\" will be permanently removed from this device.",
-            actions = listOf(
-                AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
-                AppleAlertAction(label = "Delete", isDestructive = true, onClick = {}),
-            ),
+            actions =
+                listOf(
+                    AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
+                    AppleAlertAction(label = "Delete", isDestructive = true, onClick = {}),
+                ),
             onDismissRequest = {},
         )
     }
