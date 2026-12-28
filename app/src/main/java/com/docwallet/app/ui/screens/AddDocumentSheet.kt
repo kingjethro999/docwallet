@@ -1,0 +1,544 @@
+package com.docwallet.app.ui.screens
+
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import com.docwallet.app.Categories
+import com.docwallet.app.DocItem
+import com.docwallet.app.DocStore
+import com.docwallet.app.ocrText
+import com.docwallet.app.previewBitmap
+import com.docwallet.app.suggestTitle
+import com.docwallet.app.ui.components.AppleActivityIndicator
+import com.docwallet.app.ui.components.AppleCategoryBadge
+import com.docwallet.app.ui.components.AppleHairlineDivider
+import com.docwallet.app.ui.components.AppleInlineBanner
+import com.docwallet.app.ui.components.AppleInsetGroupedSection
+import com.docwallet.app.ui.components.AppleListRow
+import com.docwallet.app.ui.components.AppleNavTextButton
+import com.docwallet.app.ui.components.AppleSheetContainer
+import com.docwallet.app.ui.icons.AppleSymbols
+import com.docwallet.app.ui.theme.AppleRadii
+import com.docwallet.app.ui.theme.AppleSpacing
+import com.docwallet.app.ui.theme.AppleTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+@Composable
+fun AddDocumentSheet(
+    docs: List<DocItem>,
+    store: DocStore,
+    onDismiss: () -> Unit,
+    onSaved: (DocItem, List<DocItem>) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var pendingFile by remember { mutableStateOf<File?>(null) }
+    var pendingMime by remember { mutableStateOf("image/jpeg") }
+    var pendingSource by remember { mutableStateOf("scan") }
+    var pendingIsPdf by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Other") }
+    var ocrReading by remember { mutableStateOf(false) }
+    var ocrTextState by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
+
+    fun processPending(file: File, mime: String, source: String) {
+        pendingFile = file
+        pendingMime = mime
+        pendingSource = source
+        pendingIsPdf = mime == "application/pdf"
+        title = ""
+        category = "Other"
+        ocrTextState = ""
+        error = null
+        scope.launch {
+            ocrReading = true
+            val text = withContext(Dispatchers.IO) {
+                val bmp = previewBitmap(file, mime == "application/pdf", 1600)
+                if (bmp != null) ocrText(bmp) else ""
+            }
+            ocrTextState = text
+            if (text.isNotBlank()) {
+                if (title.isBlank()) title = suggestTitle(text, "Scanned document")
+                category = Categories.classify(text)
+            } else if (title.isBlank()) {
+                title = suggestTitle("", if (source == "scan") "Scanned document" else "Uploaded document")
+            }
+            ocrReading = false
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val f = pendingFile
+        if (success && f != null && f.exists() && f.length() > 0) {
+            processPending(f, "image/jpeg", "scan")
+        }
+    }
+
+    fun launchCamera() {
+        val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
+        pendingFile = f
+        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+        cameraLauncher.launch(uri)
+    }
+
+    val docLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                    val ext = when (mime) {
+                        "application/pdf" -> "pdf"
+                        "image/png" -> "png"
+                        else -> "jpg"
+                    }
+                    val f = withContext(Dispatchers.IO) {
+                        val dest = File(capturesDir, "upload_${System.currentTimeMillis()}.$ext")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            dest.outputStream().use { input.copyTo(it) }
+                        }
+                        dest
+                    }
+                    if (f.exists() && f.length() > 0) {
+                        processPending(f, mime, "upload")
+                    } else {
+                        error = "Could not read that file."
+                    }
+                } catch (_: Exception) {
+                    error = "Could not read that file."
+                }
+            }
+        }
+    }
+
+    val previewBmp by produceState<Bitmap?>(null, pendingFile?.absolutePath, pendingIsPdf) {
+        val file = pendingFile
+        value = if (file != null && file.exists() && file.length() > 0) {
+            withContext(Dispatchers.IO) { previewBitmap(file, pendingIsPdf, 1200) }
+        } else {
+            null
+        }
+    }
+
+    BackHandler(enabled = !saving) { onDismiss() }
+
+    val hasReadyFile = pendingFile?.let { it.exists() && it.length() > 0 } == true
+
+    AddDocumentSheetContent(
+        hasDocument = hasReadyFile,
+        previewBitmap = previewBmp,
+        title = title,
+        category = category,
+        ocrReading = ocrReading,
+        ocrComplete = !ocrReading && ocrTextState.isNotBlank(),
+        saving = saving,
+        error = error,
+        onTitleChange = { title = it },
+        onCategoryChange = { category = it },
+        onScanClick = { launchCamera() },
+        onUploadClick = { docLauncher.launch(arrayOf("image/*", "application/pdf")) },
+        onReplaceClick = {
+            pendingFile = null
+            ocrTextState = ""
+            error = null
+        },
+        onCancel = onDismiss,
+        onSave = {
+            val file = pendingFile ?: return@AddDocumentSheetContent
+            saving = true
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    val ext = when (pendingMime) {
+                        "application/pdf" -> "pdf"
+                        "image/png" -> "png"
+                        else -> "jpg"
+                    }
+                    store.save(
+                        existing = docs,
+                        bytes = file.readBytes(),
+                        ext = ext,
+                        mime = pendingMime,
+                        title = title.trim(),
+                        category = category,
+                        source = pendingSource,
+                        ocrText = ocrTextState,
+                    )
+                }
+                saving = false
+                onSaved(saved, listOf(saved) + docs)
+            }
+        },
+    )
+}
+
+@Composable
+fun AddDocumentSheetContent(
+    hasDocument: Boolean,
+    previewBitmap: Bitmap?,
+    title: String,
+    category: String,
+    ocrReading: Boolean,
+    ocrComplete: Boolean,
+    saving: Boolean,
+    error: String?,
+    onTitleChange: (String) -> Unit,
+    onCategoryChange: (String) -> Unit,
+    onScanClick: () -> Unit,
+    onUploadClick: () -> Unit,
+    onReplaceClick: () -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+
+    AppleSheetContainer(
+        title = "Add Document",
+        modifier = modifier,
+        leadingContent = {
+            AppleNavTextButton(
+                label = "Cancel",
+                onClick = onCancel,
+                enabled = !saving,
+            )
+        },
+        trailingContent = {
+            if (saving) {
+                Box(
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppleActivityIndicator(color = colors.accent, size = 18.dp)
+                }
+            } else {
+                AppleNavTextButton(
+                    label = "Save",
+                    onClick = onSave,
+                    enabled = hasDocument,
+                    emphasized = true,
+                )
+            }
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(top = 20.dp, bottom = 32.dp),
+        ) {
+            if (!hasDocument) {
+                AppleInsetGroupedSection(
+                    header = "Capture",
+                    footer = "Text is indexed offline on this device so you can find documents by what they say.",
+                ) {
+                    AppleListRow(
+                        onClick = onScanClick,
+                        showChevron = true,
+                        verticalPadding = 12.dp,
+                        leading = {
+                            AppleCategoryBadge(
+                                category = "Scan",
+                                size = 34.dp,
+                                tintOverride = colors.accentFill,
+                                iconOverride = AppleSymbols.Camera,
+                            )
+                        },
+                    ) {
+                        Text(
+                            text = "Scan Document",
+                            style = typography.headline,
+                            color = colors.label,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Camera capture for IDs, letters, or receipts",
+                            style = typography.footnote,
+                            color = colors.secondaryLabel,
+                        )
+                    }
+
+                    AppleHairlineDivider(startIndent = 62.dp)
+
+                    AppleListRow(
+                        onClick = onUploadClick,
+                        showChevron = true,
+                        verticalPadding = 12.dp,
+                        leading = {
+                            AppleCategoryBadge(
+                                category = "Upload",
+                                size = 34.dp,
+                                tintOverride = colors.systemBlue,
+                                iconOverride = AppleSymbols.PhotoOnRectangle,
+                            )
+                        },
+                    ) {
+                        Text(
+                            text = "Choose Photo or PDF",
+                            style = typography.headline,
+                            color = colors.label,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Import from library or files",
+                            style = typography.footnote,
+                            color = colors.secondaryLabel,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(AppleSpacing.sectionGap))
+
+                AppleInsetGroupedSection(header = "Supported Documents") {
+                    val supported = listOf(
+                        "Identity" to "Driver’s license, NIN slip, national ID, passport",
+                        "School" to "Admission letters, student IDs, matric forms",
+                        "Receipt" to "Paper receipts, invoices, payment proofs",
+                    )
+                    supported.forEachIndexed { index, (cat, desc) ->
+                        AppleListRow(
+                            verticalPadding = 10.dp,
+                            leading = { AppleCategoryBadge(category = cat, size = 28.dp) },
+                        ) {
+                            Text(text = cat, style = typography.subheadline, color = colors.label)
+                            Text(text = desc, style = typography.caption1, color = colors.secondaryLabel)
+                        }
+                        if (index < supported.lastIndex) {
+                            AppleHairlineDivider(startIndent = 56.dp)
+                        }
+                    }
+                }
+            } else {
+                // Preview frame
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppleSpacing.screenMargin),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(AppleRadii.grouped)
+                            .background(colors.secondarySystemGroupedBackground)
+                            .border(AppleSpacing.hairline, colors.separator, AppleRadii.grouped),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (previewBitmap != null) {
+                            Image(
+                                bitmap = previewBitmap.asImageBitmap(),
+                                contentDescription = "Document preview",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp),
+                                contentScale = ContentScale.Fit,
+                            )
+                        } else {
+                            Icon(
+                                imageVector = AppleSymbols.DocText,
+                                contentDescription = "Document preview",
+                                tint = colors.secondaryLabel,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = AppleSpacing.screenMargin, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    AppleNavTextButton(
+                        label = "Replace",
+                        onClick = onReplaceClick,
+                        enabled = !saving,
+                    )
+                }
+
+                if (ocrReading) {
+                    AppleInlineBanner(
+                        text = "Reading text offline…",
+                        loading = true,
+                        modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                } else if (ocrComplete) {
+                    AppleInlineBanner(
+                        text = "Text indexed offline",
+                        icon = AppleSymbols.TextViewfinder,
+                        tint = colors.systemGreen,
+                        modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                AppleInsetGroupedSection(header = "Details") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = AppleSpacing.minTouchTarget)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Title",
+                            style = typography.body,
+                            color = colors.label,
+                            modifier = Modifier.width(64.dp),
+                        )
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (title.isEmpty()) {
+                                Text(
+                                    text = "Document title",
+                                    style = typography.body,
+                                    color = colors.tertiaryLabel,
+                                )
+                            }
+                            BasicTextField(
+                                value = title,
+                                onValueChange = onTitleChange,
+                                singleLine = true,
+                                textStyle = typography.body.copy(color = colors.label),
+                                cursorBrush = SolidColor(colors.accent),
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words,
+                                    imeAction = ImeAction.Done,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .semantics { contentDescription = "Document title" },
+                            )
+                        }
+                        if (title.isNotEmpty()) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = { onTitleChange("") },
+                                    )
+                                    .semantics { contentDescription = "Clear title" },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = AppleSymbols.XmarkCircleFill,
+                                    contentDescription = null,
+                                    tint = colors.secondaryLabel,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(AppleSpacing.sectionGap))
+
+                AppleInsetGroupedSection(header = "Category") {
+                    Categories.ALL.forEachIndexed { index, cat ->
+                        val isSelected = category == cat
+                        AppleListRow(
+                            onClick = { onCategoryChange(cat) },
+                            verticalPadding = 10.dp,
+                            leading = { AppleCategoryBadge(category = cat, size = 28.dp) },
+                            trailing = {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = AppleSymbols.Checkmark,
+                                        contentDescription = "Selected",
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.semantics { selected = isSelected },
+                        ) {
+                            Text(
+                                text = cat,
+                                style = typography.body,
+                                color = colors.label,
+                            )
+                        }
+                        if (index < Categories.ALL.lastIndex) {
+                            AppleHairlineDivider(startIndent = 56.dp)
+                        }
+                    }
+                }
+            }
+
+            if (!error.isNullOrBlank()) {
+                Spacer(Modifier.height(16.dp))
+                AppleInlineBanner(
+                    text = error,
+                    icon = AppleSymbols.ExclamationTriangle,
+                    isError = true,
+                    modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
+                )
+            }
+        }
+    }
+}
