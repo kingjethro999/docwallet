@@ -150,11 +150,12 @@ fun AppleNavigationBar(
                 .background(bgColor)
                 .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
     ) {
+        val barHeight = if (subtitle.isNullOrBlank()) AppleSpacing.navBarHeight else 50.dp
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(AppleSpacing.navBarHeight)
+                    .height(barHeight)
                     .padding(horizontal = AppleSpacing.compactGap),
         ) {
             Row(
@@ -167,7 +168,7 @@ fun AppleNavigationBar(
                 modifier =
                     Modifier
                         .align(Alignment.Center)
-                        .padding(horizontal = 76.dp)
+                        .padding(horizontal = 84.dp)
                         .alpha(titleAlpha),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
