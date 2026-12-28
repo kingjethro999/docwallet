@@ -1,0 +1,1209 @@
+package com.docwallet.app.ui.components
+
+import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.docwallet.app.DocItem
+import com.docwallet.app.ui.icons.AppleSymbols
+import com.docwallet.app.ui.theme.AppleElevatedSurface
+import com.docwallet.app.ui.theme.AppleMotion
+import com.docwallet.app.ui.theme.AppleRadii
+import com.docwallet.app.ui.theme.AppleSpacing
+import com.docwallet.app.ui.theme.AppleTheme
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+@Composable
+fun AppleHairlineDivider(
+    modifier: Modifier = Modifier,
+    startIndent: Dp = 0.dp,
+    endIndent: Dp = 0.dp,
+    color: Color = AppleTheme.colors.separator,
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = startIndent, end = endIndent)
+            .height(AppleSpacing.hairline)
+            .background(color),
+    )
+}
+
+@Composable
+fun AppleNavigationBar(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    scrolled: Boolean = false,
+    titleVisible: Boolean = true,
+    transparentWhenTop: Boolean = true,
+    applyStatusBarPadding: Boolean = true,
+    leadingContent: @Composable RowScope.() -> Unit = {},
+    trailingContent: @Composable RowScope.() -> Unit = {},
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    val reduceMotion = AppleTheme.reduceMotion
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            scrolled -> colors.barChrome
+            transparentWhenTop -> Color.Transparent
+            else -> colors.barChrome
+        },
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+        label = "navBarBg",
+    )
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (titleVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+        label = "navTitleAlpha",
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(bgColor)
+            .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AppleSpacing.navBarHeight)
+                .padding(horizontal = AppleSpacing.compactGap),
+        ) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterStart),
+                verticalAlignment = Alignment.CenterVertically,
+                content = leadingContent,
+            )
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 76.dp)
+                    .alpha(titleAlpha),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = title,
+                    style = typography.headline,
+                    color = colors.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = typography.caption2,
+                        color = colors.secondaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+                content = trailingContent,
+            )
+        }
+        if (scrolled) {
+            AppleHairlineDivider()
+        }
+    }
+}
+
+@Composable
+fun AppleNavBackButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = AppleTheme.colors.accent,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier = modifier
+            .heightIn(min = AppleSpacing.minTouchTarget)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 4.dp)
+            .alpha(if (pressed) 0.45f else 1f),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = AppleSymbols.ChevronLeft,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(1.dp))
+        Text(
+            text = label,
+            style = AppleTheme.typography.body,
+            color = tint,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun AppleNavTextButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    emphasized: Boolean = false,
+    tint: Color = AppleTheme.colors.accent,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val effectiveColor = when {
+        !enabled -> colors.tertiaryLabel
+        else -> tint
+    }
+    Box(
+        modifier = modifier
+            .heightIn(min = AppleSpacing.minTouchTarget)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 8.dp)
+            .alpha(if (pressed && enabled) 0.45f else 1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = if (emphasized) AppleTheme.typography.headline else AppleTheme.typography.body,
+            color = effectiveColor,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun AppleNavIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color = AppleTheme.colors.accent,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .size(AppleSpacing.minTouchTarget)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { this.contentDescription = contentDescription }
+            .alpha(if (pressed && enabled) 0.45f else 1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (enabled) tint else colors.tertiaryLabel,
+            modifier = Modifier.size(23.dp),
+        )
+    }
+}
+
+@Composable
+fun AppleSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Search documents",
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    val showCancel = focused || query.isNotEmpty()
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(AppleSpacing.searchBarHeight)
+                .clip(AppleRadii.search)
+                .background(colors.tertiarySystemFill)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = AppleSymbols.MagnifyingGlass,
+                contentDescription = null,
+                tint = colors.secondaryLabel,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = typography.body,
+                        color = colors.secondaryLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    textStyle = typography.body.copy(color = colors.label),
+                    cursorBrush = SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                        .semantics { contentDescription = placeholder },
+                )
+            }
+            if (query.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClick = { onQueryChange("") },
+                        )
+                        .semantics { contentDescription = "Clear search" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = AppleSymbols.XmarkCircleFill,
+                        contentDescription = null,
+                        tint = colors.secondaryLabel,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showCancel,
+            enter = fadeIn(tween(150)) + expandHorizontally(),
+            exit = fadeOut(tween(120)) + shrinkHorizontally(),
+        ) {
+            AppleNavTextButton(
+                label = "Cancel",
+                onClick = {
+                    onQueryChange("")
+                    focusManager.clearFocus()
+                },
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun AppleSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    val reduceMotion = AppleTheme.reduceMotion
+    val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(AppleSpacing.segmentedHeight)
+            .clip(AppleRadii.segmentedTrack)
+            .background(colors.tertiarySystemFill)
+            .padding(2.dp),
+    ) {
+        val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
+        val thumbOffset by animateDpAsState(
+            targetValue = segmentWidth * safeIndex,
+            animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
+            label = "segmentedThumb",
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .width(segmentWidth)
+                .fillMaxHeight()
+                .shadow(elevation = 1.dp, shape = AppleRadii.segmentedThumb, clip = false)
+                .clip(AppleRadii.segmentedThumb)
+                .background(colors.segmentedThumb),
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, title ->
+                val isSelected = index == safeIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelected(index) },
+                        )
+                        .semantics { selected = isSelected },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        style = typography.footnote.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        color = colors.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppleInsetGroupedSection(
+    modifier: Modifier = Modifier,
+    header: String? = null,
+    footer: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = AppleSpacing.screenMargin),
+    ) {
+        if (!header.isNullOrBlank()) {
+            Text(
+                text = header.uppercase(),
+                style = typography.footnote,
+                color = colors.secondaryLabel,
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                    .semantics { heading() },
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(AppleRadii.grouped)
+                .background(colors.secondarySystemGroupedBackground),
+            content = content,
+        )
+        if (!footer.isNullOrBlank()) {
+            Text(
+                text = footer,
+                style = typography.footnote,
+                color = colors.secondaryLabel,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun AppleListRow(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    showChevron: Boolean = false,
+    verticalPadding: Dp = 11.dp,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val bgColor = if (pressed && onClick != null) colors.systemFill else Color.Transparent
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppleSpacing.minTouchTarget)
+            .background(bgColor)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.Center,
+            content = content,
+        )
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
+        }
+        if (showChevron) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = AppleSymbols.ChevronRight,
+                contentDescription = null,
+                tint = colors.tertiaryLabel,
+                modifier = Modifier.size(16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun ApplePrimaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    loading: Boolean = false,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled && !loading) 0.98f else 1f,
+        animationSpec = tween(durationMillis = 90),
+        label = "primaryBtnScale",
+    )
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppleSpacing.primaryButtonHeight)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(AppleRadii.button)
+            .background(if (enabled) colors.accentFill else colors.tertiarySystemFill)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled && !loading,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .alpha(if (pressed && enabled && !loading) 0.85f else 1f)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            AppleActivityIndicator(color = colors.onAccent, size = 20.dp)
+        } else {
+            Text(
+                text = label,
+                style = AppleTheme.typography.headline,
+                color = if (enabled) colors.onAccent else colors.tertiaryLabel,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+fun AppleSecondaryButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppleSpacing.primaryButtonHeight)
+            .clip(AppleRadii.button)
+            .background(colors.accentSoft)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .alpha(if (pressed && enabled) 0.65f else 1f)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = AppleTheme.typography.headline,
+            color = if (enabled) colors.accent else colors.tertiaryLabel,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun AppleDestructiveButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = AppleTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = AppleSpacing.primaryButtonHeight)
+            .clip(AppleRadii.button)
+            .background(colors.secondarySystemGroupedBackground)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .alpha(if (pressed && enabled) 0.55f else 1f)
+            .padding(horizontal = 20.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = AppleTheme.typography.headline,
+            color = if (enabled) colors.destructiveText else colors.tertiaryLabel,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Authentic 12-spoke iOS radial activity indicator, safe for Reduce Motion. */
+@Composable
+fun AppleActivityIndicator(
+    modifier: Modifier = Modifier,
+    color: Color = AppleTheme.colors.secondaryLabel,
+    size: Dp = 22.dp,
+) {
+    val reduceMotion = AppleTheme.reduceMotion
+    val spokeCount = 12
+    val phase = if (reduceMotion) {
+        0f
+    } else {
+        val transition = rememberInfiniteTransition(label = "appleSpinner")
+        val value by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = spokeCount.toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "spinnerPhase",
+        )
+        value
+    }
+
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = "Loading" },
+    ) {
+        val center = Offset(this.size.width / 2f, this.size.height / 2f)
+        val radius = this.size.minDimension / 2f
+        val innerR = radius * 0.48f
+        val outerR = radius * 0.92f
+        val strokeWidth = radius * 0.16f
+
+        for (i in 0 until spokeCount) {
+            val angle = (i * 360f / spokeCount - 90f) * PI.toFloat() / 180f
+            val dist = ((i - phase.toInt()) % spokeCount + spokeCount) % spokeCount
+            val alpha = if (reduceMotion) {
+                0.35f + 0.55f * (i.toFloat() / spokeCount)
+            } else {
+                1f - (dist.toFloat() / spokeCount) * 0.80f
+            }
+            drawLine(
+                color = color.copy(alpha = alpha.coerceIn(0.2f, 1f)),
+                start = Offset(center.x + cos(angle) * innerR, center.y + sin(angle) * innerR),
+                end = Offset(center.x + cos(angle) * outerR, center.y + sin(angle) * outerR),
+                strokeWidth = strokeWidth,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+data class AppleAlertAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val isDestructive: Boolean = false,
+    val isPreferred: Boolean = false,
+)
+
+@Composable
+fun AppleAlertDialog(
+    title: String,
+    message: String,
+    actions: List<AppleAlertAction>,
+    onDismissRequest: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AppleElevatedSurface {
+            val colors = AppleTheme.colors
+            val typography = AppleTheme.typography
+            Column(
+                modifier = Modifier
+                    .width(AppleSpacing.alertWidth)
+                    .clip(AppleRadii.alert)
+                    .background(colors.secondarySystemGroupedBackground),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = title,
+                        style = typography.headline,
+                        color = colors.label,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = message,
+                        style = typography.footnote,
+                        color = colors.label,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+
+                AppleHairlineDivider()
+
+                if (actions.size == 2) {
+                    Row(modifier = Modifier.fillMaxWidth().height(AppleSpacing.minTouchTarget)) {
+                        actions.forEachIndexed { index, action ->
+                            val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = action.onClick,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = action.label,
+                                    style = if (action.isPreferred) typography.headline else typography.body,
+                                    color = actionColor,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (index == 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(AppleSpacing.hairline)
+                                        .fillMaxHeight()
+                                        .background(colors.separator),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    actions.forEachIndexed { index, action ->
+                        val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = action.onClick,
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = action.label,
+                                style = if (action.isPreferred) typography.headline else typography.body,
+                                color = actionColor,
+                                maxLines = 1,
+                            )
+                        }
+                        if (index < actions.lastIndex) {
+                            AppleHairlineDivider()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class AppleSheetAction(
+    val label: String,
+    val onClick: () -> Unit,
+    val isDestructive: Boolean = false,
+)
+
+@Composable
+fun AppleActionSheet(
+    actions: List<AppleSheetAction>,
+    onDismissRequest: () -> Unit,
+    title: String? = null,
+    cancelLabel: String = "Cancel",
+) {
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        AppleElevatedSurface {
+            val colors = AppleTheme.colors
+            val typography = AppleTheme.typography
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.scrim)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onDismissRequest,
+                    )
+                    .navigationBarsPadding()
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 420.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(AppleRadii.actionSheet)
+                            .background(colors.secondarySystemGroupedBackground),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (!title.isNullOrBlank()) {
+                            Text(
+                                text = title,
+                                style = typography.footnote,
+                                color = colors.secondaryLabel,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            )
+                            AppleHairlineDivider()
+                        }
+                        actions.forEachIndexed { index, action ->
+                            val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = action.onClick,
+                                    ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = action.label,
+                                    style = typography.title3.copy(fontWeight = FontWeight.Normal),
+                                    color = actionColor,
+                                    maxLines = 1,
+                                )
+                            }
+                            if (index < actions.lastIndex) {
+                                AppleHairlineDivider()
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .clip(AppleRadii.actionSheet)
+                            .background(colors.secondarySystemGroupedBackground)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onDismissRequest,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = cancelLabel,
+                            style = typography.title3.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AppleSheetContainer(
+    title: String,
+    leadingContent: @Composable RowScope.() -> Unit,
+    trailingContent: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AppleElevatedSurface {
+        val colors = AppleTheme.colors
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .clip(AppleRadii.sheetTop)
+                .background(colors.systemGroupedBackground),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = AppleSpacing.grabberWidth, height = AppleSpacing.grabberHeight)
+                        .clip(AppleRadii.pill)
+                        .background(colors.systemGray3),
+                )
+            }
+            AppleNavigationBar(
+                title = title,
+                scrolled = true,
+                transparentWhenTop = false,
+                applyStatusBarPadding = false,
+                leadingContent = leadingContent,
+                trailingContent = trailingContent,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+fun AppleContentUnavailable(
+    icon: ImageVector,
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = colors.secondaryLabel,
+            modifier = Modifier.size(48.dp),
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = title,
+            style = typography.title2,
+            color = colors.label,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = description,
+            style = typography.subheadline,
+            color = colors.secondaryLabel,
+            textAlign = TextAlign.Center,
+        )
+        if (!actionLabel.isNullOrBlank() && onAction != null) {
+            Spacer(Modifier.height(20.dp))
+            ApplePrimaryButton(
+                label = actionLabel,
+                onClick = onAction,
+                modifier = Modifier.widthIn(max = 240.dp),
+            )
+        }
+    }
+}
+
+@Composable
+fun categoryColor(category: String): Color {
+    val colors = AppleTheme.colors
+    return when (category) {
+        "Identity" -> colors.systemBlue
+        "School" -> colors.systemIndigo
+        "Receipt" -> colors.systemGreen
+        else -> colors.systemGray
+    }
+}
+
+fun categorySymbol(category: String): ImageVector = when (category) {
+    "Identity" -> AppleSymbols.PersonTextRectangle
+    "School" -> AppleSymbols.GraduationCap
+    "Receipt" -> AppleSymbols.Receipt
+    else -> AppleSymbols.Folder
+}
+
+@Composable
+fun AppleCategoryBadge(
+    category: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 30.dp,
+    tintOverride: Color? = null,
+    iconOverride: ImageVector? = null,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(AppleRadii.categoryBadge)
+            .background(tintOverride ?: categoryColor(category)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = iconOverride ?: categorySymbol(category),
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(size * 0.6f),
+        )
+    }
+}
+
+@Composable
+fun AppleInlineBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    isError: Boolean = false,
+    loading: Boolean = false,
+    tint: Color = if (isError) AppleTheme.colors.destructiveText else AppleTheme.colors.secondaryLabel,
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(AppleRadii.grouped)
+            .background(
+                if (isError) {
+                    colors.destructiveText.copy(alpha = 0.12f)
+                } else {
+                    colors.secondarySystemGroupedBackground
+                },
+            )
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when {
+            loading -> {
+                AppleActivityIndicator(color = tint, size = 18.dp)
+                Spacer(Modifier.width(10.dp))
+            }
+            icon != null -> {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+            }
+        }
+        Text(
+            text = text,
+            style = typography.footnote,
+            color = if (isError) colors.destructiveText else colors.label,
+        )
+    }
+}
+
+@Composable
+fun DocThumbnail(
+    doc: DocItem,
+    bitmap: Bitmap?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = AppleTheme.colors
+    Box(
+        modifier = modifier
+            .size(width = 44.dp, height = 56.dp)
+            .clip(AppleRadii.thumbnail)
+            .background(colors.tertiarySystemFill)
+            .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.thumbnail),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Icon(
+                imageVector = categorySymbol(doc.category),
+                contentDescription = null,
+                tint = categoryColor(doc.category),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}
