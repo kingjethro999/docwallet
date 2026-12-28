@@ -304,7 +304,7 @@ fun HomeScreenContent(
                                                 append(" · ")
                                                 append(sourceLabel)
                                                 if (doc.showCount > 0) {
-                                                    append(" · Shown ${doc.showCount}×")
+                                                    append(" · ${doc.showCount}×")
                                                 }
                                             }
                                         Text(
@@ -322,18 +322,20 @@ fun HomeScreenContent(
                             }
                         }
 
-                        item(key = "vault_footer") {
-                            val totalLabel = if (docs.size == 1) "1 Document" else "${docs.size} Documents"
-                            Text(
-                                text = "$totalLabel · Stored on This Device",
-                                style = typography.footnote,
-                                color = colors.secondaryLabel,
-                                textAlign = TextAlign.Center,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 20.dp, start = 16.dp, end = 16.dp),
-                            )
+                        if (query.isBlank() && selectedCategory == "All") {
+                            item(key = "vault_footer") {
+                                val totalLabel = if (docs.size == 1) "1 Document" else "${docs.size} Documents"
+                                Text(
+                                    text = "$totalLabel · Stored on This Device",
+                                    style = typography.footnote,
+                                    color = colors.secondaryLabel,
+                                    textAlign = TextAlign.Center,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 20.dp, start = 16.dp, end = 16.dp),
+                                )
+                            }
                         }
                     }
                 }
