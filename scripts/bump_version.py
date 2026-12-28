@@ -3,6 +3,7 @@
 
 Examples: 0.0.1 -> 0.0.2, 0.0.9 -> 0.1.0, 0.9.9 -> 0.10.0, 0.99.9 -> 1.0.0
 """
+
 from __future__ import annotations
 
 import argparse
@@ -51,15 +52,19 @@ def _sync(path: Path, pattern: str, repl: str) -> bool:
 def sync_version(root: Path, version: str) -> None:
     gradle_file = root / "app" / "build.gradle.kts"
     code = version_code(version)
-    _sync(gradle_file, r'(?m)^(\s*versionCode\s*=\s*)\d+', rf'\g<1>{code}')
+    _sync(gradle_file, r"(?m)^(\s*versionCode\s*=\s*)\d+", rf"\g<1>{code}")
     _sync(gradle_file, r'(?m)^(\s*versionName\s*=\s*)"[^"]*"', rf'\g<1>"{version}"')
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Bump version (patch+1, 9->minor, 99->major)")
+    ap = argparse.ArgumentParser(
+        description="Bump version (patch+1, 9->minor, 99->major)"
+    )
     ap.add_argument("--file", default=str(ROOT / "VERSION"))
     ap.add_argument("--no-sync", action="store_true")
-    ap.add_argument("--check", action="store_true", help="print version without bumping")
+    ap.add_argument(
+        "--check", action="store_true", help="print version without bumping"
+    )
     args = ap.parse_args(argv)
     f = Path(args.file)
     current = f.read_text(encoding="utf-8").strip() if f.is_file() else "0.0.0"

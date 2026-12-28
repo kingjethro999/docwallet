@@ -4,7 +4,9 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("bump", ROOT / "scripts" / "bump_version.py")
+spec = importlib.util.spec_from_file_location(
+    "bump", ROOT / "scripts" / "bump_version.py"
+)
 bump_mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bump_mod)
 
@@ -48,12 +50,12 @@ class TestBump(unittest.TestCase):
             app_dir.mkdir(parents=True)
             gradle = app_dir / "build.gradle.kts"
             gradle.write_text(
-                'android {\n'
-                '    defaultConfig {\n'
-                '        versionCode = 1\n'
+                "android {\n"
+                "    defaultConfig {\n"
+                "        versionCode = 1\n"
                 '        versionName = "0.1.0"\n'
-                '    }\n'
-                '}\n',
+                "    }\n"
+                "}\n",
                 encoding="utf-8",
             )
             bump_mod.sync_version(root, "0.2.4")
