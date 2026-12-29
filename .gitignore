@@ -1,5 +1,6 @@
 idea.md
 doc/
+testdata/private/
 local.properties
 .gradle/
 .kotlin/
