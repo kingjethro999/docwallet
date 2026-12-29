@@ -352,7 +352,9 @@ private fun WelcomeStepBody() {
             WelcomeValueRow(
                 icon = AppleSymbols.Share,
                 title = "View & Share in One Tap",
-                description = "Open any file full screen, share clean copies anytime, and keep originals private offline.",
+                description =
+                    "Open any file full screen, share clean copies anytime, " +
+                        "and keep originals private offline.",
             )
         }
     }
