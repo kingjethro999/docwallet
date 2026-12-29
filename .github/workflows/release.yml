@@ -61,22 +61,32 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build release and debug APKs
+      - name: Build release (ABI splits + universal) and debug APKs
         env:
           RELEASE_STORE_FILE: ${{ steps.signing.outputs.store_file }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleRelease assembleDebug
+        run: |
+          ./gradlew --no-daemon assembleRelease -PsplitApks=true
+          ./gradlew --no-daemon assembleDebug
 
       - name: Stage release artifacts
         run: |
           mkdir -p release-assets
           VERSION_TAG="v$(cat VERSION)"
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            cp app/build/outputs/apk/release/app-release.apk "release-assets/InstantDocs-${VERSION_TAG}-release.apk"
+            for apk in app/build/outputs/apk/release/app-*-release.apk; do
+              [ -f "$apk" ] || continue
+              abi=$(basename "$apk" | sed -E 's/^app-(.+)-release\.apk$/\1/')
+              cp "$apk" "release-assets/InstantDocs-${VERSION_TAG}-${abi}-release.apk"
+            done
           else
-            cp app/build/outputs/apk/release/app-release-unsigned.apk "release-assets/InstantDocs-${VERSION_TAG}-release-unsigned.apk"
+            for apk in app/build/outputs/apk/release/app-*-release-unsigned.apk; do
+              [ -f "$apk" ] || continue
+              abi=$(basename "$apk" | sed -E 's/^app-(.+)-release-unsigned\.apk$/\1/')
+              cp "$apk" "release-assets/InstantDocs-${VERSION_TAG}-${abi}-release-unsigned.apk"
+            done
           fi
           cp app/build/outputs/apk/debug/app-debug.apk "release-assets/InstantDocs-${VERSION_TAG}-debug.apk"
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)

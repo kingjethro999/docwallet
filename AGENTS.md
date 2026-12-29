@@ -60,6 +60,7 @@ python3 scripts/bump_version.py --check
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug
 ./gradlew assembleDebug
+./gradlew assembleDebug -PsplitApks=true
 ```
 
 ## CI and releases
@@ -82,8 +83,25 @@ All app sources live under `app/src/main/java/com/instantdocs/app/`:
   index.
 - `search.kt`: `SearchEngine` on-device search with stop words, synonyms, fuzzy
   matching, OCR text lookup, date hints, and ready-to-show ranking.
-- `ocr.kt`: sampled bitmap decoding, PDF first-page rendering, bundled offline
+- `ocr.kt`: EXIF-aware bitmap decoding, PDF first-page rendering, bundled offline
   ML Kit OCR, and title suggestion.
+- `scanner/ScanGeometry.kt`: pure Kotlin 4-point quad ordering, strict convexity
+  validation, bowtie-proof drag clamping, output sizing, and fit-rect math.
+- `scanner/ExifBitmapLoader.kt`: `ExifInterface` orientation normalization and
+  quarter-turn bitmap rotation helpers.
+- `scanner/OpenCvEngine.kt`: lazily initialized OpenCV (`OpenCVLoader.initLocal`)
+  running sub-50ms corner detection, homography perspective warp, and
+  non-destructive filters (`Original`, `MagicEnhance`, `Grayscale`, `BwReceipt`).
+- `scanner/PdfBundler.kt`: native `PdfDocument` multi-page PDF bundler and
+  offline `MediaStore.Downloads` exporter.
+- `preview/DocumentKind.kt`: pure Kotlin MIME/extension dispatcher, type labels,
+  and file-size formatter.
+- `preview/PdfPageCache.kt`: mutex-serialized `PdfRenderer` wrapper with
+  `LruCache` and `currentPage +/- 1` prefetching.
+- `preview/DocxParser.kt`: 100% native streaming OOXML `.docx` parser
+  (`ZipInputStream` + `XmlPullParser` + Kotlin `Flow`, zero WebView).
+- `preview/PlainTextReader.kt`: progressive `BufferedReader` `Flow` streamer for
+  text and code formats.
 - `permissions.kt`: runtime camera permission check and app settings helper.
 - `onboarding.kt`: onboarding steps, tour targets, and persisted
   `OnboardingPrefs`.
@@ -113,16 +131,30 @@ All app sources live under `app/src/main/java/com/instantdocs/app/`:
   filter, settings trigger, inset grouped list, contextual tour anchors, and
   expanding bottom-right `+ New` FAB with long-press Scan and Upload quick
   actions.
-- `ui/screens/AddDocumentSheet.kt`: modal sheet for camera scan (with runtime
-  permission check) or file import, offline OCR status, title field, and
-  category picker.
-- `ui/screens/ViewerScreen.kt`: Quick Look-style viewer with pinch and
-  double-tap zoom, tap-to-hide chrome, info sheet, edit details sheet, action
-  sheet, and delete confirmation alert.
+- `ui/screens/CameraCaptureScreen.kt`: CameraX live capture screen with lazy
+  OpenCV warm-up, flash toggle, framing guides, photo shortcut, and multi-page
+  capture queue.
+- `ui/screens/ScanEditorScreen.kt`: interactive 4-point line crop Compose
+  `Canvas` editor with mandatory auto-corner detection, circular magnifying
+  loupe, convex drag clamping, 90-degree rotate, filters, and multi-page review.
+- `ui/screens/DocumentPreviewRenderers.kt`: zero-WebView native renderers for
+  Images (Coil 3 + rubber-band zoom), PDF (`PdfPageCache` + page pill), DOCX
+  (streaming `DocxParser`), Plain Text (monospace toggle), and unsupported files.
+- `ui/screens/AddDocumentSheet.kt`: modal sheet launching live scan, photo
+  picker, or multi-format file import, offline OCR/text extraction, title field,
+  and category picker.
+- `ui/screens/ViewerScreen.kt`: unified multi-format Quick Look-style viewer
+  shell with Share, Save to Downloads, Crop & Enhance (for images), Info, Edit,
+  Open With, and delete confirmation alert.
 - `ui/previews/InstantDocsPreviews.kt`: Light and Dark Mode `@Preview` suite at
   393x852 logical size.
 - `app/src/test/java/com/instantdocs/app/SearchEngineTest.kt`: unit tests for
   `SearchEngine` and `Categories`.
+- `app/src/test/java/com/instantdocs/app/ScanGeometryTest.kt`: unit tests for
+  4-point quad ordering, convexity, bowtie clamping, and warp output sizing.
+- `app/src/test/java/com/instantdocs/app/DocumentPreviewEnginesTest.kt`: unit
+  tests for `DocumentFormatResolver`, streaming `DocxParser`, and
+  `PlainTextReader`.
 - `app/src/test/java/com/instantdocs/app/AppleDesignTokensTest.kt`: WCAG AA
   contrast and minimum font-size tests.
 - `app/src/test/java/com/instantdocs/app/OnboardingFlowTest.kt`: onboarding

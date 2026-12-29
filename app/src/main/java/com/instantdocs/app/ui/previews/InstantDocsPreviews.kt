@@ -17,13 +17,20 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.OnboardingStep
+import com.instantdocs.app.preview.DocxBlock
+import com.instantdocs.app.preview.DocxTextRun
+import com.instantdocs.app.scanner.NormalizedQuad
 import com.instantdocs.app.ui.components.AppleAlertAction
 import com.instantdocs.app.ui.components.AppleAlertDialog
 import com.instantdocs.app.ui.screens.AddDocumentSheetContent
+import com.instantdocs.app.ui.screens.DocxBlocksView
 import com.instantdocs.app.ui.screens.HomeScreenContent
 import com.instantdocs.app.ui.screens.OnboardingSheetContent
+import com.instantdocs.app.ui.screens.PlainTextLinesView
+import com.instantdocs.app.ui.screens.ScanCropStageContent
 import com.instantdocs.app.ui.screens.SettingsSheetContent
 import com.instantdocs.app.ui.screens.SplashScreen
+import com.instantdocs.app.ui.screens.UnsupportedDocumentRenderer
 import com.instantdocs.app.ui.screens.ViewerScreenContent
 import com.instantdocs.app.ui.theme.AppleTheme
 
@@ -674,6 +681,123 @@ fun AlertAndSheetDarkPreview() {
                     AppleAlertAction(label = "Delete", isDestructive = true, onClick = {}),
                 ),
             onDismissRequest = {},
+        )
+    }
+}
+
+private val sampleDocxBlocks =
+    listOf(
+        DocxBlock.HeadingBlock(1, listOf(DocxTextRun("Employment Agreement"))),
+        DocxBlock.ParagraphBlock(
+            listOf(
+                DocxTextRun("This agreement confirms "),
+                DocxTextRun("full-time employment", bold = true),
+                DocxTextRun(" starting on "),
+                DocxTextRun("January 15", italic = true),
+                DocxTextRun("."),
+            ),
+        ),
+        DocxBlock.ParagraphBlock(
+            runs = listOf(DocxTextRun("Annual leave and health coverage included")),
+            listPrefix = "•",
+        ),
+        DocxBlock.TableBlock(
+            rows =
+                listOf(
+                    listOf(listOf(DocxTextRun("Term")), listOf(DocxTextRun("Details"))),
+                    listOf(listOf(DocxTextRun("Role")), listOf(DocxTextRun("Software Engineer"))),
+                    listOf(listOf(DocxTextRun("Location")), listOf(DocxTextRun("Hybrid"))),
+                ),
+        ),
+    )
+
+@Preview(name = "Scan Crop Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun ScanEditorCropLightPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        ScanCropStageContent(
+            bitmap = mockDoc,
+            quad = NormalizedQuad.DefaultInset,
+            title = "Adjust Corners",
+            isFullImage = false,
+            onQuadDrag = {},
+            onCancel = {},
+            onApply = {},
+            onRotate = {},
+            onAutoDetect = {},
+            onToggleFullImage = {},
+        )
+    }
+}
+
+@Preview(name = "Scan Crop Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ScanEditorCropDarkPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        ScanCropStageContent(
+            bitmap = mockDoc,
+            quad = NormalizedQuad.DefaultInset,
+            title = "Adjust Corners",
+            isFullImage = false,
+            onQuadDrag = {},
+            onCancel = {},
+            onApply = {},
+            onRotate = {},
+            onAutoDetect = {},
+            onToggleFullImage = {},
+        )
+    }
+}
+
+@Preview(name = "Viewer DOCX Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun ViewerDocxLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        DocxBlocksView(blocks = sampleDocxBlocks)
+    }
+}
+
+@Preview(name = "Viewer DOCX Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ViewerDocxDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        DocxBlocksView(blocks = sampleDocxBlocks)
+    }
+}
+
+@Preview(name = "Viewer Text Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ViewerPlainTextDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        PlainTextLinesView(
+            lines =
+                listOf(
+                    "{",
+                    "  \"document\": \"Instant Docs\",",
+                    "  \"offline\": true,",
+                    "  \"webview\": false",
+                    "}",
+                ),
+            monospace = true,
+        )
+    }
+}
+
+@Preview(name = "Viewer Unsupported Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun ViewerUnsupportedLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        UnsupportedDocumentRenderer(
+            doc =
+                sampleDocs.first().copy(
+                    title = "Annual Budget",
+                    fileName = "budget.xlsx",
+                    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                ),
+            fileSizeBytes = 248_320L,
+            onOpenExternally = {},
         )
     }
 }
