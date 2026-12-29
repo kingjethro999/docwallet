@@ -82,49 +82,49 @@ private val sampleDocs =
     listOf(
         DocItem(
             id = "1",
-            title = "Admission Letter (Computer Science)",
-            category = "School",
-            fileName = "admission.pdf",
+            title = "Graduation Certificate",
+            category = "Education",
+            fileName = "graduation.pdf",
             mime = "application/pdf",
             source = "scan",
             createdAt = SAMPLE_NOW - 12 * DAY_MS,
             lastShownAt = SAMPLE_NOW - 3_600_000L,
             showCount = 6,
-            ocrText = "University of Lagos offer of provisional admission B.Sc Computer Science",
+            ocrText = "Bachelor of Science graduation diploma university",
         ),
         DocItem(
             id = "2",
-            title = "NIN Slip",
-            category = "Identity",
-            fileName = "nin.jpg",
-            mime = "image/jpeg",
-            source = "scan",
+            title = "Employment Contract",
+            category = "Work",
+            fileName = "contract.pdf",
+            mime = "application/pdf",
+            source = "upload",
             createdAt = SAMPLE_NOW - 30 * DAY_MS,
             lastShownAt = SAMPLE_NOW - 2 * DAY_MS,
             showCount = 3,
-            ocrText = "National Identity Management Commission NIN slip",
+            ocrText = "Offer of employment agreement and compensation terms",
         ),
         DocItem(
             id = "3",
-            title = "Driver’s License",
+            title = "Passport Copy",
             category = "Identity",
-            fileName = "license.jpg",
+            fileName = "passport.jpg",
             mime = "image/jpeg",
-            source = "upload",
+            source = "scan",
             createdAt = SAMPLE_NOW - 90 * DAY_MS,
             lastShownAt = SAMPLE_NOW - 14 * DAY_MS,
             showCount = 1,
-            ocrText = "Federal Republic driving licence class B",
+            ocrText = "International passport identity travel document",
         ),
         DocItem(
             id = "4",
-            title = "School Fees Receipt 2026",
-            category = "Receipt",
+            title = "Tuition Fee Receipt",
+            category = "Receipts",
             fileName = "receipt.pdf",
             mime = "application/pdf",
             source = "upload",
             createdAt = SAMPLE_NOW - 4 * DAY_MS,
-            ocrText = "Payment receipt tuition total paid ₦145,000",
+            ocrText = "Payment receipt tuition total paid 2400",
         ),
     )
 
@@ -368,7 +368,7 @@ fun AddLoadedLightPreview() {
                 AddDocumentSheetContent(
                     hasDocument = true,
                     previewBitmap = mockDoc,
-                    title = "NIN Slip",
+                    title = "Passport Copy",
                     category = "Identity",
                     ocrReading = false,
                     ocrComplete = true,
@@ -411,7 +411,7 @@ fun AddLoadedDarkPreview() {
                 AddDocumentSheetContent(
                     hasDocument = true,
                     previewBitmap = mockDoc,
-                    title = "NIN Slip",
+                    title = "Passport Copy",
                     category = "Identity",
                     ocrReading = false,
                     ocrComplete = true,
@@ -477,7 +477,7 @@ fun AlertAndSheetLightPreview() {
         )
         AppleAlertDialog(
             title = "Delete Document?",
-            message = "\"NIN Slip\" will be permanently removed from this device.",
+            message = "\"Passport Copy\" will be permanently removed from this device.",
             actions =
                 listOf(
                     AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
@@ -567,7 +567,7 @@ fun OnboardingSurveyDarkPreview() {
             ) {
                 OnboardingSheetContent(
                     step = OnboardingStep.SurveyCategories,
-                    selectedCategories = setOf("Identity", "School"),
+                    selectedCategories = setOf("Identity", "Education"),
                     preferredInput = "both",
                     cameraGranted = false,
                     cameraDeniedHint = false,
@@ -667,7 +667,7 @@ fun AlertAndSheetDarkPreview() {
         )
         AppleAlertDialog(
             title = "Delete Document?",
-            message = "\"NIN Slip\" will be permanently removed from this device.",
+            message = "\"Passport Copy\" will be permanently removed from this device.",
             actions =
                 listOf(
                     AppleAlertAction(label = "Cancel", isPreferred = true, onClick = {}),
