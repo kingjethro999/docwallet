@@ -1,11 +1,16 @@
 package com.docwallet.app.ui.previews
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -20,11 +25,59 @@ import com.docwallet.app.ui.theme.AppleTheme
 private const val SAMPLE_NOW = 1_798_496_522_000L
 private const val DAY_MS = 24L * 60L * 60L * 1000L
 
+@Composable
+private fun rememberSampleDocumentBitmap(): Bitmap =
+    remember {
+        val width = 600
+        val height = 780
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+            val canvas = Canvas(this)
+            canvas.drawColor(android.graphics.Color.WHITE)
+
+            val accent =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#C93B00")
+                }
+            val dark =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#1C1C1E")
+                }
+            val line =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#D1D1D6")
+                }
+            val soft =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.parseColor("#F2F2F7")
+                }
+
+            // Header bar and seal
+            canvas.drawRoundRect(RectF(48f, 54f, 152f, 68f), 7f, 7f, accent)
+            canvas.drawRoundRect(RectF(48f, 94f, 410f, 118f), 6f, 6f, dark)
+            canvas.drawRoundRect(RectF(48f, 134f, 300f, 150f), 6f, 6f, line)
+            canvas.drawRect(48f, 184f, 552f, 187f, line)
+
+            // Body paragraphs
+            val rows = listOf(224f, 254f, 284f, 314f, 370f, 400f, 430f, 460f, 490f)
+            rows.forEachIndexed { i, y ->
+                val endX = if (i == 3 || i == 8) 380f else 552f
+                canvas.drawRoundRect(RectF(48f, y, endX, y + 14f), 5f, 5f, line)
+            }
+
+            // Footer card and signature
+            canvas.drawRoundRect(RectF(48f, 560f, 552f, 692f), 14f, 14f, soft)
+            canvas.drawRoundRect(RectF(76f, 594f, 260f, 610f), 5f, 5f, dark)
+            canvas.drawRoundRect(RectF(76f, 628f, 360f, 640f), 5f, 5f, line)
+            canvas.drawRoundRect(RectF(76f, 654f, 290f, 666f), 5f, 5f, line)
+            canvas.drawRoundRect(RectF(460f, 592f, 524f, 656f), 12f, 12f, accent)
+        }
+    }
+
 private val sampleDocs =
     listOf(
         DocItem(
             id = "1",
-            title = "Admission Letter — Computer Science",
+            title = "Admission Letter (Computer Science)",
             category = "School",
             fileName = "admission.pdf",
             mime = "application/pdf",
@@ -60,7 +113,7 @@ private val sampleDocs =
         ),
         DocItem(
             id = "4",
-            title = "School Fees Receipt — 2026",
+            title = "School Fees Receipt 2026",
             category = "Receipt",
             fileName = "receipt.pdf",
             mime = "application/pdf",
@@ -233,6 +286,7 @@ fun AddInitialDarkPreview() {
 @Preview(name = "Add Loaded Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 fun AddLoadedLightPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = false, reduceMotion = true) {
         Box(
             modifier =
@@ -243,7 +297,7 @@ fun AddLoadedLightPreview() {
         ) {
             AddDocumentSheetContent(
                 hasDocument = true,
-                previewBitmap = null,
+                previewBitmap = mockDoc,
                 title = "NIN Slip",
                 category = "Identity",
                 ocrReading = false,
@@ -265,6 +319,7 @@ fun AddLoadedLightPreview() {
 @Preview(name = "Add Loaded Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun AddLoadedDarkPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = true, reduceMotion = true) {
         Box(
             modifier =
@@ -275,7 +330,7 @@ fun AddLoadedDarkPreview() {
         ) {
             AddDocumentSheetContent(
                 hasDocument = true,
-                previewBitmap = null,
+                previewBitmap = mockDoc,
                 title = "NIN Slip",
                 category = "Identity",
                 ocrReading = false,
@@ -297,10 +352,11 @@ fun AddLoadedDarkPreview() {
 @Preview(name = "Viewer Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 fun ViewerLightPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = false, reduceMotion = true) {
         ViewerScreenContent(
             doc = sampleDocs.first(),
-            bitmap = null,
+            bitmap = mockDoc,
             isLoading = false,
             onBack = {},
             onRenamed = { _, _ -> },
@@ -312,10 +368,11 @@ fun ViewerLightPreview() {
 @Preview(name = "Viewer Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 fun ViewerDarkPreview() {
+    val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = true, reduceMotion = true) {
         ViewerScreenContent(
             doc = sampleDocs.first(),
-            bitmap = null,
+            bitmap = mockDoc,
             isLoading = false,
             onBack = {},
             onRenamed = { _, _ -> },
