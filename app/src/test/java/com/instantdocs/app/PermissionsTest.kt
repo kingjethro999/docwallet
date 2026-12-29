@@ -7,36 +7,54 @@ class PermissionsTest {
     @Test
     fun grantedAlwaysResolvesToGranted() {
         assertEquals(
-            CameraPermissionStatus.Granted,
-            resolveCameraPermissionStatus(granted = true, shouldShowRationale = false, hasRequestedBefore = false),
+            PermissionStatus.Granted,
+            resolvePermissionStatus(granted = true, shouldShowRationale = false, hasRequestedBefore = false),
         )
         assertEquals(
-            CameraPermissionStatus.Granted,
-            resolveCameraPermissionStatus(granted = true, shouldShowRationale = true, hasRequestedBefore = true),
+            PermissionStatus.Granted,
+            resolvePermissionStatus(
+                granted = true,
+                limited = true,
+                shouldShowRationale = true,
+                hasRequestedBefore = true,
+            ),
+        )
+    }
+
+    @Test
+    fun limitedResolvesToLimitedWhenNotFullyGranted() {
+        assertEquals(
+            PermissionStatus.Limited,
+            resolvePermissionStatus(
+                granted = false,
+                limited = true,
+                shouldShowRationale = false,
+                hasRequestedBefore = true,
+            ),
         )
     }
 
     @Test
     fun deniedFirstTimeCanRequest() {
         assertEquals(
-            CameraPermissionStatus.CanRequest,
-            resolveCameraPermissionStatus(granted = false, shouldShowRationale = false, hasRequestedBefore = false),
+            PermissionStatus.CanRequest,
+            resolvePermissionStatus(granted = false, shouldShowRationale = false, hasRequestedBefore = false),
         )
     }
 
     @Test
     fun deniedOnceWithRationaleCanStillRequest() {
         assertEquals(
-            CameraPermissionStatus.CanRequest,
-            resolveCameraPermissionStatus(granted = false, shouldShowRationale = true, hasRequestedBefore = true),
+            PermissionStatus.CanRequest,
+            resolvePermissionStatus(granted = false, shouldShowRationale = true, hasRequestedBefore = true),
         )
     }
 
     @Test
     fun deniedWithoutRationaleAfterRequestIsPermanentlyDenied() {
         assertEquals(
-            CameraPermissionStatus.PermanentlyDenied,
-            resolveCameraPermissionStatus(granted = false, shouldShowRationale = false, hasRequestedBefore = true),
+            PermissionStatus.PermanentlyDenied,
+            resolvePermissionStatus(granted = false, shouldShowRationale = false, hasRequestedBefore = true),
         )
     }
 }

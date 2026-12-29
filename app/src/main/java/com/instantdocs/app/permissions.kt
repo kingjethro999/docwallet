@@ -7,18 +7,21 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -27,23 +30,27 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val PREFS_NAME = "instant_docs_prefs"
 private const val KEY_CAMERA_REQUESTED = "camera_permission_requested"
+private const val KEY_FILES_REQUESTED = "files_permission_requested"
 
-enum class CameraPermissionStatus {
+enum class PermissionStatus {
     Granted,
+    Limited,
     CanRequest,
     PermanentlyDenied,
 }
 
-fun resolveCameraPermissionStatus(
+fun resolvePermissionStatus(
     granted: Boolean,
+    limited: Boolean = false,
     shouldShowRationale: Boolean,
     hasRequestedBefore: Boolean,
-): CameraPermissionStatus =
+): PermissionStatus =
     when {
-        granted -> CameraPermissionStatus.Granted
-        shouldShowRationale -> CameraPermissionStatus.CanRequest
-        hasRequestedBefore -> CameraPermissionStatus.PermanentlyDenied
-        else -> CameraPermissionStatus.CanRequest
+        granted -> PermissionStatus.Granted
+        limited -> PermissionStatus.Limited
+        shouldShowRationale -> PermissionStatus.CanRequest
+        hasRequestedBefore -> PermissionStatus.PermanentlyDenied
+        else -> PermissionStatus.CanRequest
     }
 
 fun Context.findActivity(): Activity? {
@@ -55,37 +62,98 @@ fun Context.findActivity(): Activity? {
     return null
 }
 
+fun fileMediaPermissions(): Array<String> =
+    when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+            )
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES)
+        else ->
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
 fun hasCameraPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.CAMERA,
     ) == PackageManager.PERMISSION_GRANTED
 
-fun hasRequestedCameraPermission(context: Context): Boolean =
+fun hasFullFileMediaPermission(context: Context): Boolean {
+    val perm =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+    return ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+}
+
+fun hasLimitedFileMediaPermission(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return false
+    if (hasFullFileMediaPermission(context)) return false
+    return ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,
+    ) == PackageManager.PERMISSION_GRANTED
+}
+
+fun hasAnyFileMediaPermission(context: Context): Boolean =
+    hasFullFileMediaPermission(context) || hasLimitedFileMediaPermission(context)
+
+private fun hasRequestedFlag(
+    context: Context,
+    key: String,
+): Boolean =
     context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        .getBoolean(KEY_CAMERA_REQUESTED, false)
+        .getBoolean(key, false)
 
-fun markCameraPermissionRequested(context: Context) {
+private fun markRequestedFlag(
+    context: Context,
+    key: String,
+) {
     context.applicationContext
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         .edit()
-        .putBoolean(KEY_CAMERA_REQUESTED, true)
+        .putBoolean(key, true)
         .apply()
 }
 
-fun cameraPermissionStatus(context: Context): CameraPermissionStatus {
-    val granted = hasCameraPermission(context)
-    val shouldShowRationale =
-        context.findActivity()?.let { activity ->
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
-        } ?: false
-    return resolveCameraPermissionStatus(
-        granted = granted,
-        shouldShowRationale = shouldShowRationale,
+fun hasRequestedCameraPermission(context: Context): Boolean = hasRequestedFlag(context, KEY_CAMERA_REQUESTED)
+
+fun markCameraPermissionRequested(context: Context) = markRequestedFlag(context, KEY_CAMERA_REQUESTED)
+
+fun hasRequestedFilesPermission(context: Context): Boolean = hasRequestedFlag(context, KEY_FILES_REQUESTED)
+
+fun markFilesPermissionRequested(context: Context) = markRequestedFlag(context, KEY_FILES_REQUESTED)
+
+private fun shouldShowAnyRationale(
+    context: Context,
+    permissions: Array<String>,
+): Boolean {
+    val activity = context.findActivity() ?: return false
+    return permissions.any { perm ->
+        ActivityCompat.shouldShowRequestPermissionRationale(activity, perm)
+    }
+}
+
+fun cameraPermissionStatus(context: Context): PermissionStatus =
+    resolvePermissionStatus(
+        granted = hasCameraPermission(context),
+        shouldShowRationale = shouldShowAnyRationale(context, arrayOf(Manifest.permission.CAMERA)),
         hasRequestedBefore = hasRequestedCameraPermission(context),
     )
-}
+
+fun fileMediaPermissionStatus(context: Context): PermissionStatus =
+    resolvePermissionStatus(
+        granted = hasFullFileMediaPermission(context),
+        limited = hasLimitedFileMediaPermission(context),
+        shouldShowRationale = shouldShowAnyRationale(context, fileMediaPermissions()),
+        hasRequestedBefore = hasRequestedFilesPermission(context),
+    )
 
 fun appSettingsIntent(context: Context): Intent =
     Intent(
@@ -106,42 +174,233 @@ fun openAppSettings(context: Context) {
 }
 
 @Stable
-class CameraPermissionController(
-    val status: CameraPermissionStatus,
-    val requestOrOpenSettings: () -> Unit,
-    val openSettings: () -> Unit,
-    val refresh: () -> Unit,
+class AppPermissionsController internal constructor(
+    private val context: Context,
+    private val cameraState: MutableState<PermissionStatus>,
+    private val filesState: MutableState<PermissionStatus>,
+    private val launchCameraRequest: () -> Unit,
+    private val launchFilesRequest: () -> Unit,
+    private val launchMultipleRequest: (Array<String>) -> Unit,
+    private val launchSettings: () -> Unit,
+    private val notifyCameraImmediate: (Boolean, PermissionStatus) -> Unit,
+    private val notifyFilesImmediate: (Boolean, PermissionStatus) -> Unit,
 ) {
-    val isGranted: Boolean
-        get() = status == CameraPermissionStatus.Granted
-}
+    val cameraStatus: PermissionStatus
+        get() = cameraState.value
 
-@Composable
-fun rememberCameraPermissionController(
-    onPermissionResult: (granted: Boolean, status: CameraPermissionStatus) -> Unit = { _, _ -> },
-    onReturnedFromSettings: (granted: Boolean) -> Unit = {},
-): CameraPermissionController {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var status by remember { mutableStateOf(cameraPermissionStatus(context)) }
-    var awaitingSettingsReturn by remember { mutableStateOf(false) }
+    val filesStatus: PermissionStatus
+        get() = filesState.value
 
-    val latestOnPermissionResult by rememberUpdatedState(onPermissionResult)
-    val latestOnReturnedFromSettings by rememberUpdatedState(onReturnedFromSettings)
+    val isCameraGranted: Boolean
+        get() = cameraState.value == PermissionStatus.Granted
 
-    fun refreshStatus(): CameraPermissionStatus {
+    val isFilesGranted: Boolean
+        get() =
+            filesState.value == PermissionStatus.Granted ||
+                filesState.value == PermissionStatus.Limited
+
+    val isFilesLimited: Boolean
+        get() = filesState.value == PermissionStatus.Limited
+
+    fun refreshCamera(): PermissionStatus {
         val latest = cameraPermissionStatus(context)
-        status = latest
+        cameraState.value = latest
         return latest
     }
 
-    fun handleSettingsReturn() {
-        val latest = refreshStatus()
-        if (awaitingSettingsReturn) {
-            awaitingSettingsReturn = false
-            latestOnReturnedFromSettings(latest == CameraPermissionStatus.Granted)
+    fun refreshFiles(): PermissionStatus {
+        val latest = fileMediaPermissionStatus(context)
+        filesState.value = latest
+        return latest
+    }
+
+    fun refreshAll() {
+        refreshCamera()
+        refreshFiles()
+    }
+
+    fun requestCamera() {
+        when (val current = refreshCamera()) {
+            PermissionStatus.Granted -> notifyCameraImmediate(true, current)
+            PermissionStatus.CanRequest -> {
+                markCameraPermissionRequested(context)
+                launchCameraRequest()
+            }
+            PermissionStatus.Limited,
+            PermissionStatus.PermanentlyDenied,
+            -> openSettings()
         }
     }
+
+    fun requestFiles() {
+        when (val current = refreshFiles()) {
+            PermissionStatus.Granted,
+            PermissionStatus.Limited,
+            -> notifyFilesImmediate(true, current)
+            PermissionStatus.CanRequest -> {
+                markFilesPermissionRequested(context)
+                launchFilesRequest()
+            }
+            PermissionStatus.PermanentlyDenied -> openSettings()
+        }
+    }
+
+    fun requestAllMissing() {
+        val toRequest = mutableListOf<String>()
+        if (refreshCamera() == PermissionStatus.CanRequest) {
+            markCameraPermissionRequested(context)
+            toRequest.add(Manifest.permission.CAMERA)
+        }
+        if (refreshFiles() == PermissionStatus.CanRequest) {
+            markFilesPermissionRequested(context)
+            toRequest.addAll(fileMediaPermissions())
+        }
+        if (toRequest.isNotEmpty()) {
+            launchMultipleRequest(toRequest.toTypedArray())
+        }
+    }
+
+    fun openSettings() {
+        launchSettings()
+    }
+}
+
+@Composable
+fun rememberAppPermissionsController(
+    onCameraResult: (granted: Boolean, status: PermissionStatus) -> Unit = { _, _ -> },
+    onFilesResult: (granted: Boolean, status: PermissionStatus) -> Unit = { _, _ -> },
+    onReturnedFromSettings: (cameraGranted: Boolean, filesGranted: Boolean) -> Unit = { _, _ -> },
+): AppPermissionsController {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val windowInfo = LocalWindowInfo.current
+
+    val cameraState = remember(context) { mutableStateOf(cameraPermissionStatus(context)) }
+    val filesState = remember(context) { mutableStateOf(fileMediaPermissionStatus(context)) }
+    val awaitingSettingsReturn = remember(context) { mutableStateOf(false) }
+
+    val latestOnCameraResult by rememberUpdatedState(onCameraResult)
+    val latestOnFilesResult by rememberUpdatedState(onFilesResult)
+    val latestOnReturnedFromSettings by rememberUpdatedState(onReturnedFromSettings)
+
+    fun refreshBoth() {
+        cameraState.value = cameraPermissionStatus(context)
+        filesState.value = fileMediaPermissionStatus(context)
+    }
+
+    fun handleSettingsReturn() {
+        refreshBoth()
+        if (awaitingSettingsReturn.value) {
+            awaitingSettingsReturn.value = false
+            val camOk = cameraState.value == PermissionStatus.Granted
+            val filesOk =
+                filesState.value == PermissionStatus.Granted ||
+                    filesState.value == PermissionStatus.Limited
+            latestOnReturnedFromSettings(camOk, filesOk)
+        }
+    }
+
+    val settingsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            handleSettingsReturn()
+        }
+
+    val cameraLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val grantedNow = granted || hasCameraPermission(context)
+            val resolved =
+                if (grantedNow) {
+                    PermissionStatus.Granted
+                } else {
+                    cameraPermissionStatus(context)
+                }
+            cameraState.value = resolved
+            latestOnCameraResult(grantedNow, resolved)
+        }
+
+    val multiLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            val cameraRequested = Manifest.permission.CAMERA in results
+            val filePerms = fileMediaPermissions()
+            val filesRequested = filePerms.any { it in results }
+
+            val cameraGrantedNow =
+                results[Manifest.permission.CAMERA] == true || hasCameraPermission(context)
+            val resolvedCamera =
+                if (cameraGrantedNow) {
+                    PermissionStatus.Granted
+                } else {
+                    cameraPermissionStatus(context)
+                }
+            cameraState.value = resolvedCamera
+
+            val fullMediaGranted =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    results[Manifest.permission.READ_MEDIA_IMAGES] == true ||
+                        hasFullFileMediaPermission(context)
+                } else {
+                    results[Manifest.permission.READ_EXTERNAL_STORAGE] == true ||
+                        hasFullFileMediaPermission(context)
+                }
+            val limitedMediaGranted =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    !fullMediaGranted &&
+                        (
+                            results[Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED] == true ||
+                                hasLimitedFileMediaPermission(context)
+                        )
+                } else {
+                    false
+                }
+            val resolvedFiles =
+                when {
+                    fullMediaGranted -> PermissionStatus.Granted
+                    limitedMediaGranted -> PermissionStatus.Limited
+                    else -> fileMediaPermissionStatus(context)
+                }
+            filesState.value = resolvedFiles
+
+            if (cameraRequested) {
+                latestOnCameraResult(cameraGrantedNow, resolvedCamera)
+            }
+            if (filesRequested) {
+                latestOnFilesResult(fullMediaGranted || limitedMediaGranted, resolvedFiles)
+            }
+        }
+
+    val controller =
+        remember(context) {
+            AppPermissionsController(
+                context = context,
+                cameraState = cameraState,
+                filesState = filesState,
+                launchCameraRequest = {
+                    cameraLauncher.launch(Manifest.permission.CAMERA)
+                },
+                launchFilesRequest = {
+                    multiLauncher.launch(fileMediaPermissions())
+                },
+                launchMultipleRequest = { perms ->
+                    multiLauncher.launch(perms)
+                },
+                launchSettings = {
+                    awaitingSettingsReturn.value = true
+                    val launched =
+                        runCatching {
+                            settingsLauncher.launch(appSettingsIntent(context))
+                        }.isSuccess
+                    if (!launched) {
+                        openAppSettings(context)
+                    }
+                },
+                notifyCameraImmediate = { granted, status ->
+                    latestOnCameraResult(granted, status)
+                },
+                notifyFilesImmediate = { granted, status ->
+                    latestOnFilesResult(granted, status)
+                },
+            )
+        }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer =
@@ -154,49 +413,11 @@ fun rememberCameraPermissionController(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val settingsLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            handleSettingsReturn()
-        }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            val latestStatus = cameraPermissionStatus(context)
-            val grantedNow = granted || latestStatus == CameraPermissionStatus.Granted
-            val resolved = if (grantedNow) CameraPermissionStatus.Granted else latestStatus
-            status = resolved
-            latestOnPermissionResult(grantedNow, resolved)
-        }
-
-    val openSettings: () -> Unit = {
-        awaitingSettingsReturn = true
-        val launched =
-            runCatching {
-                settingsLauncher.launch(appSettingsIntent(context))
-            }.isSuccess
-        if (!launched) {
-            openAppSettings(context)
+    LaunchedEffect(windowInfo.isWindowFocused) {
+        if (windowInfo.isWindowFocused) {
+            controller.refreshAll()
         }
     }
 
-    val requestOrOpenSettings: () -> Unit = {
-        when (refreshStatus()) {
-            CameraPermissionStatus.Granted ->
-                latestOnPermissionResult(true, CameraPermissionStatus.Granted)
-            CameraPermissionStatus.CanRequest -> {
-                markCameraPermissionRequested(context)
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            }
-            CameraPermissionStatus.PermanentlyDenied -> openSettings()
-        }
-    }
-
-    return remember(status, context) {
-        CameraPermissionController(
-            status = status,
-            requestOrOpenSettings = requestOrOpenSettings,
-            openSettings = openSettings,
-            refresh = { refreshStatus() },
-        )
-    }
+    return controller
 }
