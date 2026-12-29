@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "DocWallet"
+rootProject.name = "InstantDocs"
 include(":app")
