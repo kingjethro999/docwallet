@@ -334,7 +334,8 @@ fun AppleNavigationBar(
             val center = measurables[1].measure(loose.copy(maxWidth = centerMaxW))
 
             val width = constraints.maxWidth
-            val height = constraints.maxHeight
+            val contentHeight = maxOf(leading.height, trailing.height, center.height)
+            val height = contentHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
             val minCenterX = leading.width + gap
             val maxCenterX = (width - trailing.width - gap - center.width).coerceAtLeast(minCenterX)
             val centeredX = (width - center.width) / 2
