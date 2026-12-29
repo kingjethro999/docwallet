@@ -32,6 +32,19 @@ object Categories {
         return when {
             containsAny(
                 t,
+                "receipt",
+                "payment",
+                "paid",
+                "total amount",
+                "invoice",
+                "billing",
+                "transaction",
+                "warranty",
+                "tuition receipt",
+                "fee receipt",
+            ) -> "Receipts"
+            containsAny(
+                t,
                 "admission",
                 "student",
                 "university",
@@ -64,19 +77,6 @@ object Categories {
                 "payroll",
                 "company",
             ) -> "Work"
-            containsAny(
-                t,
-                "receipt",
-                "payment",
-                "paid",
-                "total amount",
-                "invoice",
-                "tuition",
-                "fee",
-                "billing",
-                "transaction",
-                "warranty",
-            ) -> "Receipts"
             containsAny(
                 t,
                 "passport",
