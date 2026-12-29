@@ -51,4 +51,6 @@ object AppleSymbols {
     @DrawableRes val DocTextMagnifyingGlass: Int = R.drawable.ic_ax_document_filter
 
     @DrawableRes val ExclamationTriangle: Int = R.drawable.ic_ax_warning
+
+    @DrawableRes val Settings: Int = R.drawable.ic_ax_setting
 }
