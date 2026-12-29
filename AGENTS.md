@@ -1,55 +1,53 @@
-# DocWallet — agent instructions (Claude / OpenCode / Codex: read this first)
+# DocWallet: agent instructions
 
-DocWallet is a fast, offline-first Android document wallet built with Kotlin,
-Jetpack Compose, and bundled Google ML Kit Text Recognition, designed to
-strictly follow Apple's Human Interface Guidelines (HIG) in Light and Dark Mode.
-It lets users scan or upload important documents (admission letters, ID cards,
-NIN slips, receipts), index their text on-device, find them using
-natural-language queries, and display them full-screen in seconds.
+DocWallet is an offline-first Android document wallet written in Kotlin and
+Jetpack Compose, with bundled Google ML Kit Text Recognition. Users scan or
+import documents such as admission letters, ID cards, NIN slips, and receipts,
+index their text on the device, search in plain language, and open any file
+full screen. The UI follows Apple's Human Interface Guidelines (HIG) in Light
+and Dark Mode using a monochrome palette with one brand orange accent derived
+from `icon.jpg`, bundled Inter typography, and Iconsax vector icons.
 
-## Versioning — EVERY commit bumps by 0.0.1 (non-negotiable)
+## Versioning (every commit bumps by 0.0.1)
 
-- `VERSION` is the source of truth, starting at `0.0.1` for the first commit.
-- A pre-commit hook (`.githooks/pre-commit` -> `scripts/bump_version.py`, enabled
-  via `git config core.hooksPath .githooks`; run `./scripts/install-hooks.sh`)
-  auto-bumps on **every** commit and re-stages `VERSION` and
-  `app/build.gradle.kts` (once tracked) so they always agree.
-- Bump rule: patch + 1; `x.x.9 -> x.(x+1).0`; `x.99.9 -> (x+1).0.0`.
-  Examples: `0.0.1 -> 0.0.2`, `0.0.9 -> 0.1.0`, `0.9.9 -> 0.10.0`,
-  `0.99.9 -> 1.0.0`.
-  Android `versionCode` stays strictly monotonic via
-  `major * 1000 + minor * 10 + patch` (e.g. `0.0.1 -> 1`, `0.1.0 -> 10`,
-  `1.0.0 -> 1000`).
-  So 10 commits from `0.0.0` == `v0.1.0`. Verify with `cat VERSION` and
-  `git log --oneline | wc -l`.
-- NEVER commit with `--no-verify`, never amend/rebase published history, and
-  never hand-edit `VERSION`, `versionCode`, or `versionName` (the hook owns
-  them; if the hook is missing, run `./scripts/install-hooks.sh`).
+- `VERSION` is the source of truth, starting at `0.0.1` on the first commit.
+- `.githooks/pre-commit` runs `scripts/bump_version.py` on every commit (enable
+  it with `./scripts/install-hooks.sh`, which sets
+  `git config core.hooksPath .githooks`). It re-stages `VERSION` and
+  `app/build.gradle.kts` once tracked so they always match.
+- Rollover rule: patch increments by 1; `x.x.9` rolls to `x.(x+1).0`; `x.99.9`
+  rolls to `(x+1).0.0`. For example, `0.0.1 -> 0.0.2`, `0.0.9 -> 0.1.0`,
+  `0.9.9 -> 0.10.0`, and `0.99.9 -> 1.0.0`.
+- Android `versionCode` stays monotonic via `major * 1000 + minor * 10 + patch`
+  (`0.0.1 -> 1`, `0.1.0 -> 10`, `1.0.0 -> 1000`). Ten commits from `0.0.0`
+  gives `v0.1.0`. Verify with `cat VERSION` and `git log --oneline | wc -l`.
+- Never commit with `--no-verify`, never amend or rebase published history, and
+  never hand-edit `VERSION`, `versionCode`, or `versionName`. If the hook is
+  not active, run `./scripts/install-hooks.sh`.
 - If `app/build.gradle.kts` is not tracked or staged yet, the hook skips
   staging it so bootstrap commits stay clean.
 
-## Commit granularity — atomic commits, one logical change per commit
+## Atomic commits
 
-- Commit EVERY feature, fix, revision, refactor, deletion, removal, test, doc,
-  style, or build edit separately using conventional messages:
-  `type(scope): summary` (`feat`, `fix`, `refactor`, `style`, `test`, `docs`,
+- Commit every logical change separately (feature, fix, revision, refactor,
+  deletion, test, doc, style, or build edit) using conventional messages such
+  as `type(scope): summary` (`feat`, `fix`, `refactor`, `style`, `test`, `docs`,
   `chore`, `build`, `assets`, `ci`).
-- The goal is a readable, revertable history where `git revert <sha>` undoes
-  exactly one logical change. Do not squash and do not batch unrelated edits.
-- Run the relevant checks before committing so each commit keeps the tree
-  working (or clearly serves as a scaffold step toward the next commit).
+- Keep commits small enough that `git revert <sha>` undoes one decision. Do not
+  squash or batch unrelated edits.
+- Run the relevant checks before committing so the tree stays working.
 
 ## Workflow
 
-1. Inspect the relevant files before making changes; follow existing patterns.
-2. Reuse tokens and components from `ui/theme/`, `ui/icons/`, and
-   `ui/components/` — never hardcode arbitrary colors, font sizes, or radii.
-3. Make the smallest complete logical change and add or update tests.
+1. Read the relevant files first and follow existing patterns.
+2. Reuse tokens, icons, and components from `ui/theme/`, `ui/icons/`, and
+   `ui/components/` instead of hardcoding colors, font sizes, or radii.
+3. Make the smallest complete change and add or update tests.
 4. Update docs in their own commit when user-visible behavior changes.
-5. Commit (the hook bumps `VERSION` and syncs `app/build.gradle.kts`). Push
+5. Commit (the hook bumps `VERSION` and syncs `app/build.gradle.kts`) and push
    `main` when ready.
 
-## Test / lint / build commands
+## Test, lint, and build commands
 
 ```sh
 python3 -m unittest scripts/test_bump_version.py -v
@@ -61,42 +59,62 @@ python3 scripts/bump_version.py --check
 ./gradlew assembleDebug
 ```
 
-## CI / CD
+## CI and releases
 
-- `.github/workflows/ci.yml` — runs Python bumper tests, `ktlintCheck`,
+- `.github/workflows/ci.yml` runs Python bumper tests, `ktlintCheck`,
   `testDebugUnitTest`, `lintDebug`, and `assembleDebug` on pushes to `main` and
-  pull requests, uploading the debug APK artifact.
-- `.github/workflows/release.yml` — triggered on `v*` tags (matching `VERSION`)
-  or `workflow_dispatch`; builds release (signed if keystore secrets are set,
-  otherwise unsigned) + debug APKs, generates `SHA256SUMS.txt`, and publishes a
+  pull requests, then uploads the debug APK artifact.
+- `.github/workflows/release.yml` runs on `v*` tags matching `VERSION` or on
+  `workflow_dispatch`. It builds release (signed when keystore secrets are set,
+  otherwise unsigned) and debug APKs, writes `SHA256SUMS.txt`, and publishes a
   GitHub Release on tag pushes.
 
 ## Architecture map
 
 All app sources live under `app/src/main/java/com/docwallet/app/`:
 
-- `model.kt` — `DocItem` data model (plain Kotlin, no Android imports) and `Categories` heuristic classifier
-- `store.kt` — `DocStore` local-first internal file vault + JSON metadata index
-- `search.kt` — `SearchEngine` on-device natural-language search (stop words, synonyms, fuzzy matching, OCR content, date hints, ready-to-show ranking)
-- `ocr.kt` — sampled bitmap decoding, PDF first-page rendering, bundled offline ML Kit OCR, title suggestion
-- `theme.kt` — `DocWalletTheme` bridging system appearance and edge-to-edge bar icon contrast to `AppleTheme`
-- `MainActivity.kt` — entry point, Apple-style push/pop transitions, and modal sheet presentation
-- `ui/theme/AppleTokens.kt` — centralized iOS HIG semantic colors (Light, Dark Base, Dark Elevated), bundled Inter Dynamic Type scale, spacing, radii, and motion springs with Reduce Motion support
-- `ui/icons/AppleSymbols.kt` — SF Symbols-style vector icon set
-- `ui/components/AppleComponents.kt` — reusable Apple HIG controls (navigation bar, search bar, segmented control, inset grouped sections, list rows, buttons, radial activity indicator, alert dialog, action sheet, modal sheet container, content-unavailable state, category badges, inline banners, document thumbnail)
-- `ui/screens/HomeScreen.kt` — collapsing Large Title document library, search, category filter, and inset grouped list
-- `ui/screens/AddDocumentSheet.kt` — iOS modal sheet for camera scan / file import, live offline OCR status, title input, and category picker
-- `ui/screens/ViewerScreen.kt` — Quick Look-style viewer with pinch/double-tap zoom, tap-to-hide chrome, info sheet, edit details sheet, action sheet, and delete alert
-- `ui/previews/DocWalletPreviews.kt` — Light and Dark Mode `@Preview` suite (393x852 logical viewport)
-- `app/src/test/java/com/docwallet/app/SearchEngineTest.kt` — unit tests for `SearchEngine` and `Categories`
-- `app/src/test/java/com/docwallet/app/AppleDesignTokensTest.kt` — WCAG AA contrast and minimum font-size tests
+- `model.kt`: `DocItem` data model (plain Kotlin, no Android imports) and
+  `Categories` heuristic classifier.
+- `store.kt`: `DocStore` local-first internal file vault and JSON metadata
+  index.
+- `search.kt`: `SearchEngine` on-device search with stop words, synonyms, fuzzy
+  matching, OCR text lookup, date hints, and ready-to-show ranking.
+- `ocr.kt`: sampled bitmap decoding, PDF first-page rendering, bundled offline
+  ML Kit OCR, and title suggestion.
+- `theme.kt`: `DocWalletTheme` bridging system appearance and edge-to-edge bar
+  icon contrast to `AppleTheme`.
+- `MainActivity.kt`: entry point, push/pop transitions, and modal sheet
+  presentation.
+- `ui/theme/AppleTokens.kt`: iOS HIG semantic colors (Light, Dark Base, Dark
+  Elevated), steady brand orange accent, bundled Inter Dynamic Type scale,
+  spacing, radii, and motion springs with Reduce Motion support.
+- `ui/icons/AppleSymbols.kt`: references to bundled Iconsax vector drawables
+  (`app/src/main/res/drawable/ic_ax_*.xml`).
+- `ui/components/AppleComponents.kt`: reusable HIG controls (navigation bar
+  with zero-overlap layout, search bar, segmented control, inset grouped
+  sections, list rows, buttons, radial activity indicator, alert dialog, action
+  sheet, modal sheet container, content-unavailable state, category badges,
+  inline banners, document thumbnail).
+- `ui/screens/HomeScreen.kt`: collapsing large title library, search, category
+  filter, and inset grouped list.
+- `ui/screens/AddDocumentSheet.kt`: modal sheet for camera scan or file import,
+  offline OCR status, title field, and category picker.
+- `ui/screens/ViewerScreen.kt`: Quick Look-style viewer with pinch and
+  double-tap zoom, tap-to-hide chrome, info sheet, edit details sheet, action
+  sheet, and delete confirmation alert.
+- `ui/previews/DocWalletPreviews.kt`: Light and Dark Mode `@Preview` suite at
+  393x852 logical size.
+- `app/src/test/java/com/docwallet/app/SearchEngineTest.kt`: unit tests for
+  `SearchEngine` and `Categories`.
+- `app/src/test/java/com/docwallet/app/AppleDesignTokensTest.kt`: WCAG AA
+  contrast and minimum font-size tests.
 
-## Privacy & offline-first rules
+## Privacy and offline rules
 
-- Keep `android:allowBackup="false"` and store documents strictly in internal
+- Keep `android:allowBackup="false"` and store documents only inside internal
   app storage (`context.filesDir`).
-- NEVER commit `idea.md`, `doc/`, `local.properties`, keystores (`*.jks`,
-  `*.keystore`), `.env*`, or real user documents/data.
-- Keep OCR bundled (`com.google.mlkit:text-recognition:16.0.1`) and fonts
-  bundled (`app/src/main/res/font/inter_*.ttf`) so capture, indexing, search,
-  and typography work completely offline after install.
+- Never commit `idea.md`, `doc/`, `local.properties`, keystores (`*.jks`,
+  `*.keystore`), `.env*`, or real user documents.
+- Keep OCR (`com.google.mlkit:text-recognition:16.0.1`), fonts
+  (`app/src/main/res/font/inter_*.ttf`), and Iconsax icons bundled so the app
+  works completely offline after install.
