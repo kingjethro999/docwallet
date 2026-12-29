@@ -8,6 +8,18 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Changed
 
+- Added a centralized `CameraPermissionController` in `permissions.kt` that
+  persists whether camera access was requested, detects permanent denial
+  (`shouldShowRequestPermissionRationale`), re-checks permission on
+  `ON_RESUME` and return from Android App Settings, and launches Settings in
+  the same task when opened from an Activity.
+- Updated `OnboardingSheet` Step 3 to request camera access cleanly once
+  shown and made the full `Camera Access` and `Show Interactive Tour` rows
+  clickable.
+- Updated `AddDocumentSheet` to clear the error banner and resume scanning
+  automatically after granting camera permission in Android Settings, and
+  updated `SettingsSheet` to reflect `Allowed`, `Not Allowed`, and `Open
+  Settings` accurately.
 - Renamed Android package ID and namespace to `com.instantdocs.app` (keeping
   the repository name `docwallet`), set `Instant Docs` as the full app name,
   and set `Docs` on both the main activity and launcher intent filter.
