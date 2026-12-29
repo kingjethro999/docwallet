@@ -1091,12 +1091,13 @@ fun AppleSheetContainer(
             }
             AppleNavigationBar(
                 title = title,
-                scrolled = true,
-                transparentWhenTop = false,
+                scrolled = false,
+                transparentWhenTop = true,
                 applyStatusBarPadding = false,
                 leadingContent = leadingContent,
                 trailingContent = trailingContent,
             )
+            AppleHairlineDivider()
             Column(
                 modifier =
                     Modifier
