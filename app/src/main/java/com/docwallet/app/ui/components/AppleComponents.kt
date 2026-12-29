@@ -846,37 +846,71 @@ fun AppleAlertDialog(
                             ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = title,
-                        style = typography.headline,
-                        color = colors.label,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = message,
-                        style = typography.footnote,
-                        color = colors.label,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = title,
+                            style = typography.headline,
+                            color = colors.label,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.semantics { heading() },
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = message,
+                            style = typography.footnote,
+                            color = colors.label,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
 
-                AppleHairlineDivider()
+                    AppleHairlineDivider()
 
-                if (actions.size == 2) {
-                    Row(modifier = Modifier.fillMaxWidth().height(AppleSpacing.minTouchTarget)) {
+                    if (actions.size == 2) {
+                        Row(modifier = Modifier.fillMaxWidth().height(AppleSpacing.minTouchTarget)) {
+                            actions.forEachIndexed { index, action ->
+                                val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .clickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                role = Role.Button,
+                                                onClick = action.onClick,
+                                            ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = action.label,
+                                        style = if (action.isPreferred) typography.headline else typography.body,
+                                        color = actionColor,
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (index == 0) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .width(AppleSpacing.hairline)
+                                                .fillMaxHeight()
+                                                .background(colors.separator),
+                                    )
+                                }
+                            }
+                        }
+                    } else {
                         actions.forEachIndexed { index, action ->
                             val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
                             Box(
                                 modifier =
                                     Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
+                                        .fillMaxWidth()
+                                        .heightIn(min = AppleSpacing.minTouchTarget)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
@@ -892,46 +926,12 @@ fun AppleAlertDialog(
                                     maxLines = 1,
                                 )
                             }
-                            if (index == 0) {
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(AppleSpacing.hairline)
-                                            .fillMaxHeight()
-                                            .background(colors.separator),
-                                )
+                            if (index < actions.lastIndex) {
+                                AppleHairlineDivider()
                             }
                         }
                     }
-                } else {
-                    actions.forEachIndexed { index, action ->
-                        val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = AppleSpacing.minTouchTarget)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        role = Role.Button,
-                                        onClick = action.onClick,
-                                    ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = action.label,
-                                style = if (action.isPreferred) typography.headline else typography.body,
-                                color = actionColor,
-                                maxLines = 1,
-                            )
-                        }
-                        if (index < actions.lastIndex) {
-                            AppleHairlineDivider()
-                        }
-                    }
                 }
-            }
             }
         }
     }
