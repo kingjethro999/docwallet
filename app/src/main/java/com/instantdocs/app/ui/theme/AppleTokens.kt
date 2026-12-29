@@ -311,6 +311,13 @@ object AppleMotion {
             stiffness = 380f,
         )
 
+    /** Crisp spring matching SwiftUI spring(response: 0.25, dampingFraction: 0.8). */
+    fun <T> pressSpring(): SpringSpec<T> =
+        spring(
+            dampingRatio = 0.8f,
+            stiffness = 630f,
+        )
+
     /** Short cross-fade duration used when system animations are disabled / Reduce Motion. */
     const val REDUCED_FADE_MS = 160
 }

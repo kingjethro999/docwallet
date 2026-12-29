@@ -32,7 +32,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +96,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
@@ -135,6 +139,97 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+/**
+ * Tracks immediate touch-down state on PointerEventPass.Initial so controls
+ * react on frame zero even inside LazyColumn or verticalScroll, canceling
+ * cleanly when the user drags past touch slop to scroll.
+ */
+private fun Modifier.appleImmediatePress(
+    enabled: Boolean,
+    onPressChanged: (Boolean) -> Unit,
+): Modifier =
+    if (!enabled) {
+        this
+    } else {
+        pointerInput(enabled) {
+            val slop = viewConfiguration.touchSlop
+            awaitPointerEventScope {
+                var trackingId: Long? = null
+                var downPos = Offset.Zero
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    when (event.type) {
+                        PointerEventType.Press -> {
+                            val change = event.changes.firstOrNull { it.pressed }
+                            if (change != null) {
+                                trackingId = change.id.value
+                                downPos = change.position
+                                onPressChanged(true)
+                            }
+                        }
+                        PointerEventType.Move -> {
+                            val id = trackingId
+                            if (id != null) {
+                                val change = event.changes.firstOrNull { it.id.value == id }
+                                val movedPastSlop =
+                                    change == null ||
+                                        !change.pressed ||
+                                        (change.position - downPos).getDistance() > slop
+                                if (movedPastSlop) {
+                                    trackingId = null
+                                    onPressChanged(false)
+                                }
+                            }
+                        }
+                        PointerEventType.Release,
+                        PointerEventType.Exit,
+                        -> {
+                            if (trackingId != null) {
+                                trackingId = null
+                                onPressChanged(false)
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+@Composable
+private fun rememberApplePressAlpha(
+    pressed: Boolean,
+    pressedAlpha: Float,
+    label: String,
+): Float {
+    val value by animateFloatAsState(
+        targetValue = if (pressed) pressedAlpha else 1f,
+        animationSpec = if (pressed) tween(0) else tween(140),
+        label = label,
+    )
+    return value
+}
+
+@Composable
+private fun rememberApplePressScale(
+    pressed: Boolean,
+    pressedScale: Float,
+    label: String,
+): Float {
+    val reduceMotion = AppleTheme.reduceMotion
+    val value by animateFloatAsState(
+        targetValue = if (pressed && !reduceMotion) pressedScale else 1f,
+        animationSpec =
+            when {
+                reduceMotion -> tween(0)
+                pressed -> tween(60)
+                else -> AppleMotion.pressSpring()
+            },
+        label = label,
+    )
+    return value
+}
 
 @Composable
 fun AppleHairlineDivider(
@@ -264,19 +359,29 @@ fun AppleNavBackButton(
     modifier: Modifier = Modifier,
     tint: Color = AppleTheme.colors.accent,
 ) {
+    val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = pressed || immediatePressed
+    val alpha = rememberApplePressAlpha(active, 0.25f, "navBackAlpha")
+
     Row(
         modifier =
             modifier
                 .heightIn(min = AppleSpacing.minTouchTarget)
+                .clip(AppleRadii.pill)
+                .background(if (hovered && !active) colors.quaternarySystemFill else Color.Transparent)
+                .hoverable(interactionSource)
+                .appleImmediatePress(enabled = true) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Button,
                     onClick = onClick,
-                ).padding(horizontal = 4.dp)
-                .alpha(if (pressed) 0.45f else 1f),
+                ).padding(horizontal = 6.dp)
+                .alpha(alpha),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -307,15 +412,20 @@ fun AppleNavTextButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val effectiveColor =
-        when {
-            !enabled -> colors.tertiaryLabel
-            else -> tint
-        }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && (pressed || immediatePressed)
+    val alpha = rememberApplePressAlpha(active, 0.25f, "navTextAlpha")
+    val effectiveColor = if (!enabled) colors.tertiaryLabel else tint
+
     Box(
         modifier =
             modifier
                 .heightIn(min = AppleSpacing.minTouchTarget)
+                .clip(AppleRadii.pill)
+                .background(if (hovered && enabled && !active) colors.quaternarySystemFill else Color.Transparent)
+                .hoverable(interactionSource)
+                .appleImmediatePress(enabled = enabled) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -323,7 +433,7 @@ fun AppleNavTextButton(
                     role = Role.Button,
                     onClick = onClick,
                 ).padding(horizontal = 10.dp)
-                .alpha(if (pressed && enabled) 0.45f else 1f),
+                .alpha(alpha),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -347,10 +457,19 @@ fun AppleNavIconButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && (pressed || immediatePressed)
+    val alpha = rememberApplePressAlpha(active, 0.25f, "navIconAlpha")
+
     Box(
         modifier =
             modifier
                 .size(AppleSpacing.minTouchTarget)
+                .clip(AppleRadii.pill)
+                .background(if (hovered && enabled && !active) colors.quaternarySystemFill else Color.Transparent)
+                .hoverable(interactionSource)
+                .appleImmediatePress(enabled = enabled) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -358,7 +477,7 @@ fun AppleNavIconButton(
                     role = Role.Button,
                     onClick = onClick,
                 ).semantics { this.contentDescription = contentDescription }
-                .alpha(if (pressed && enabled) 0.45f else 1f),
+                .alpha(alpha),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -433,16 +552,22 @@ fun AppleSearchBar(
                 )
             }
             if (query.isNotEmpty()) {
+                val clearInteraction = remember { MutableInteractionSource() }
+                val clearPressed by clearInteraction.collectIsPressedAsState()
+                var clearImmediate by remember { mutableStateOf(false) }
+                val clearAlpha = rememberApplePressAlpha(clearPressed || clearImmediate, 0.25f, "searchClearAlpha")
                 Box(
                     modifier =
                         Modifier
-                            .size(32.dp)
+                            .size(AppleSpacing.minTouchTarget)
+                            .appleImmediatePress(enabled = true) { clearImmediate = it }
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = clearInteraction,
                                 indication = null,
                                 role = Role.Button,
                                 onClick = { onQueryChange("") },
-                            ).semantics { contentDescription = "Clear search" },
+                            ).semantics { contentDescription = "Clear search" }
+                            .alpha(clearAlpha),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -482,6 +607,7 @@ fun AppleSegmentedControl(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     val reduceMotion = AppleTheme.reduceMotion
+    val haptics = LocalHapticFeedback.current
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
     BoxWithConstraints(
@@ -496,7 +622,7 @@ fun AppleSegmentedControl(
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
         val thumbOffset by animateDpAsState(
             targetValue = segmentWidth * safeIndex,
-            animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
+            animationSpec = if (reduceMotion) tween(0) else AppleMotion.pressSpring(),
             label = "segmentedThumb",
         )
 
@@ -525,17 +651,28 @@ fun AppleSegmentedControl(
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { index, title ->
                 val isSelected = index == safeIndex
+                val segInteraction = remember { MutableInteractionSource() }
+                val segPressed by segInteraction.collectIsPressedAsState()
+                var segImmediate by remember { mutableStateOf(false) }
+                val segAlpha = rememberApplePressAlpha(segPressed || segImmediate, 0.35f, "segAlpha_$index")
                 Box(
                     modifier =
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .appleImmediatePress(enabled = true) { segImmediate = it }
                             .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
+                                interactionSource = segInteraction,
                                 indication = null,
                                 role = Role.Tab,
-                                onClick = { onSelected(index) },
-                            ).semantics { selected = isSelected },
+                                onClick = {
+                                    if (!isSelected) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    onSelected(index)
+                                },
+                            ).semantics { selected = isSelected }
+                            .alpha(segAlpha),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -599,10 +736,12 @@ fun AppleInsetGroupedSection(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppleListRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     showChevron: Boolean = false,
     verticalPadding: Dp = 11.dp,
     leading: (@Composable () -> Unit)? = null,
@@ -610,9 +749,17 @@ fun AppleListRow(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = AppleTheme.colors
+    val haptics = LocalHapticFeedback.current
+    val interactive = onClick != null || onLongClick != null
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val bgColor = if (pressed && onClick != null) colors.systemFill else Color.Transparent
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = interactive && (pressed || immediatePressed)
+    val bgColor by animateColorAsState(
+        targetValue = if (active) colors.systemFill else Color.Transparent,
+        animationSpec = if (active) tween(0) else tween(160),
+        label = "listRowBg",
+    )
 
     Row(
         modifier =
@@ -620,16 +767,28 @@ fun AppleListRow(
                 .fillMaxWidth()
                 .heightIn(min = AppleSpacing.minTouchTarget)
                 .background(bgColor)
+                .appleImmediatePress(enabled = interactive) { immediatePressed = it }
                 .then(
-                    if (onClick != null) {
-                        Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onClick,
-                        )
-                    } else {
-                        Modifier
+                    when {
+                        onLongClick != null ->
+                            Modifier.combinedClickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = { onClick?.invoke() },
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onLongClick()
+                                },
+                            )
+                        onClick != null ->
+                            Modifier.clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = onClick,
+                            )
+                        else -> Modifier
                     },
                 ).padding(horizontal = 16.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -670,11 +829,12 @@ fun ApplePrimaryButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !loading) 0.98f else 1f,
-        animationSpec = tween(durationMillis = 90),
-        label = "primaryBtnScale",
-    )
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && !loading && (pressed || immediatePressed)
+    val scale = rememberApplePressScale(active, 0.97f, "primaryBtnScale")
+    val alpha = rememberApplePressAlpha(active, 0.78f, "primaryBtnAlpha")
+
     Box(
         modifier =
             modifier
@@ -685,13 +845,15 @@ fun ApplePrimaryButton(
                     scaleY = scale
                 }.clip(AppleRadii.button)
                 .background(if (enabled) colors.accentFill else colors.tertiarySystemFill)
+                .hoverable(interactionSource)
+                .appleImmediatePress(enabled = enabled && !loading) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled && !loading,
                     role = Role.Button,
                     onClick = onClick,
-                ).alpha(if (pressed && enabled && !loading) 0.85f else 1f)
+                ).alpha(if (hovered && enabled && !active) 0.92f else alpha)
                 .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -718,20 +880,31 @@ fun AppleSecondaryButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && (pressed || immediatePressed)
+    val scale = rememberApplePressScale(active, 0.97f, "secondaryBtnScale")
+    val alpha = rememberApplePressAlpha(active, 0.70f, "secondaryBtnAlpha")
+
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = AppleSpacing.primaryButtonHeight)
-                .clip(AppleRadii.button)
-                .background(colors.accentSoft)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(AppleRadii.button)
+                .background(if (hovered && enabled && !active) colors.systemFill else colors.accentSoft)
+                .hoverable(interactionSource)
+                .appleImmediatePress(enabled = enabled) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
-                ).alpha(if (pressed && enabled) 0.65f else 1f)
+                ).alpha(alpha)
                 .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -754,20 +927,29 @@ fun AppleDestructiveButton(
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && (pressed || immediatePressed)
+    val scale = rememberApplePressScale(active, 0.97f, "destructiveBtnScale")
+    val alpha = rememberApplePressAlpha(active, 0.70f, "destructiveBtnAlpha")
+
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .heightIn(min = AppleSpacing.primaryButtonHeight)
-                .clip(AppleRadii.button)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.clip(AppleRadii.button)
                 .background(colors.secondarySystemGroupedBackground)
+                .appleImmediatePress(enabled = enabled) { immediatePressed = it }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
-                ).alpha(if (pressed && enabled) 0.55f else 1f)
+                ).alpha(alpha)
                 .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -911,13 +1093,24 @@ fun AppleAlertDialog(
                         Row(modifier = Modifier.fillMaxWidth().height(AppleSpacing.minTouchTarget)) {
                             actions.forEachIndexed { index, action ->
                                 val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                                val interaction = remember { MutableInteractionSource() }
+                                val pressed by interaction.collectIsPressedAsState()
+                                var immediate by remember { mutableStateOf(false) }
+                                val active = pressed || immediate
+                                val bg by animateColorAsState(
+                                    targetValue = if (active) colors.systemFill else Color.Transparent,
+                                    animationSpec = if (active) tween(0) else tween(160),
+                                    label = "alertBtnBg_$index",
+                                )
                                 Box(
                                     modifier =
                                         Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
+                                            .background(bg)
+                                            .appleImmediatePress(enabled = true) { immediate = it }
                                             .clickable(
-                                                interactionSource = remember { MutableInteractionSource() },
+                                                interactionSource = interaction,
                                                 indication = null,
                                                 role = Role.Button,
                                                 onClick = action.onClick,
@@ -945,13 +1138,24 @@ fun AppleAlertDialog(
                     } else {
                         actions.forEachIndexed { index, action ->
                             val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                            val interaction = remember { MutableInteractionSource() }
+                            val pressed by interaction.collectIsPressedAsState()
+                            var immediate by remember { mutableStateOf(false) }
+                            val active = pressed || immediate
+                            val bg by animateColorAsState(
+                                targetValue = if (active) colors.systemFill else Color.Transparent,
+                                animationSpec = if (active) tween(0) else tween(160),
+                                label = "alertStackBg_$index",
+                            )
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = AppleSpacing.minTouchTarget)
+                                        .background(bg)
+                                        .appleImmediatePress(enabled = true) { immediate = it }
                                         .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
+                                            interactionSource = interaction,
                                             indication = null,
                                             role = Role.Button,
                                             onClick = action.onClick,
@@ -1040,13 +1244,24 @@ fun AppleActionSheet(
                         }
                         actions.forEachIndexed { index, action ->
                             val actionColor = if (action.isDestructive) colors.destructiveText else colors.accent
+                            val interaction = remember { MutableInteractionSource() }
+                            val pressed by interaction.collectIsPressedAsState()
+                            var immediate by remember { mutableStateOf(false) }
+                            val active = pressed || immediate
+                            val bg by animateColorAsState(
+                                targetValue = if (active) colors.systemFill else Color.Transparent,
+                                animationSpec = if (active) tween(0) else tween(160),
+                                label = "sheetActionBg_$index",
+                            )
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 56.dp)
+                                        .background(bg)
+                                        .appleImmediatePress(enabled = true) { immediate = it }
                                         .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
+                                            interactionSource = interaction,
                                             indication = null,
                                             role = Role.Button,
                                             onClick = action.onClick,
@@ -1068,6 +1283,15 @@ fun AppleActionSheet(
 
                     Spacer(Modifier.height(8.dp))
 
+                    val cancelInteraction = remember { MutableInteractionSource() }
+                    val cancelPressed by cancelInteraction.collectIsPressedAsState()
+                    var cancelImmediate by remember { mutableStateOf(false) }
+                    val cancelActive = cancelPressed || cancelImmediate
+                    val cancelOverlay by animateColorAsState(
+                        targetValue = if (cancelActive) colors.systemFill else Color.Transparent,
+                        animationSpec = if (cancelActive) tween(0) else tween(160),
+                        label = "sheetCancelOverlay",
+                    )
                     Box(
                         modifier =
                             Modifier
@@ -1075,8 +1299,10 @@ fun AppleActionSheet(
                                 .heightIn(min = 56.dp)
                                 .clip(AppleRadii.actionSheet)
                                 .background(colors.secondarySystemGroupedBackground)
+                                .background(cancelOverlay)
+                                .appleImmediatePress(enabled = true) { cancelImmediate = it }
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = cancelInteraction,
                                     indication = null,
                                     role = Role.Button,
                                     onClick = onDismissRequest,
@@ -1283,8 +1509,9 @@ fun categoryColor(category: String): Color = AppleTheme.colors.accent
 fun categorySymbol(category: String): Int =
     when (category) {
         "Identity" -> AppleSymbols.PersonTextRectangle
-        "School" -> AppleSymbols.GraduationCap
-        "Receipt" -> AppleSymbols.Receipt
+        "Education", "School" -> AppleSymbols.GraduationCap
+        "Work" -> AppleSymbols.Briefcase
+        "Receipts", "Receipt" -> AppleSymbols.Receipt
         else -> AppleSymbols.Folder
     }
 
@@ -1421,11 +1648,10 @@ fun AppleExpandingFab(
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 90),
-        label = "fabScale",
-    )
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = pressed || immediatePressed
+    val scale = rememberApplePressScale(active, 0.96f, "fabScale")
+    val alpha = rememberApplePressAlpha(active, 0.82f, "fabAlpha")
     val iconRotation by animateFloatAsState(
         targetValue = if (menuOpen) 45f else 0f,
         animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
@@ -1444,6 +1670,7 @@ fun AppleExpandingFab(
                 }.shadow(elevation = 8.dp, shape = AppleRadii.pill, clip = false)
                 .clip(AppleRadii.pill)
                 .background(colors.accentFill)
+                .appleImmediatePress(enabled = true) { immediatePressed = it }
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -1453,7 +1680,8 @@ fun AppleExpandingFab(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         onLongClick()
                     },
-                ).semantics {
+                ).alpha(alpha)
+                .semantics {
                     contentDescription = if (menuOpen) "Close quick actions" else "New document"
                 }.padding(horizontal = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1542,24 +1770,36 @@ fun AppleFabActionMenu(
                 actions.forEach { action ->
                     val interactionSource = remember { MutableInteractionSource() }
                     val pressed by interactionSource.collectIsPressedAsState()
+                    var immediatePressed by remember { mutableStateOf(false) }
+                    val active = pressed || immediatePressed
+                    val scale = rememberApplePressScale(active, 0.97f, "fabActionScale_${action.label}")
+                    val overlay by animateColorAsState(
+                        targetValue = if (active) colors.systemFill else Color.Transparent,
+                        animationSpec = if (active) tween(0) else tween(160),
+                        label = "fabActionOverlay_${action.label}",
+                    )
                     Row(
                         modifier =
                             Modifier
                                 .heightIn(min = 48.dp)
-                                .shadow(elevation = 6.dp, shape = AppleRadii.pill, clip = false)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                }.shadow(elevation = 6.dp, shape = AppleRadii.pill, clip = false)
                                 .clip(AppleRadii.pill)
                                 .background(colors.secondarySystemGroupedBackground)
+                                .background(overlay)
                                 .border(
                                     width = AppleSpacing.hairline,
                                     color = colors.separator,
                                     shape = AppleRadii.pill,
-                                ).clickable(
+                                ).appleImmediatePress(enabled = true) { immediatePressed = it }
+                                .clickable(
                                     interactionSource = interactionSource,
                                     indication = null,
                                     role = Role.Button,
                                     onClick = action.onClick,
-                                ).alpha(if (pressed) 0.65f else 1f)
-                                .padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+                                ).padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppleCategoryBadge(
@@ -1592,14 +1832,31 @@ fun AppleToggle(
 ) {
     val colors = AppleTheme.colors
     val reduceMotion = AppleTheme.reduceMotion
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    var immediatePressed by remember { mutableStateOf(false) }
+    val active = enabled && (pressed || immediatePressed)
+
     val trackColor by animateColorAsState(
         targetValue = if (checked) colors.accentFill else colors.secondarySystemFill,
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
         label = "toggleTrackColor",
     )
+    val thumbWidth by animateDpAsState(
+        targetValue = if (active && !reduceMotion) 33.dp else 27.dp,
+        animationSpec = if (reduceMotion) tween(0) else AppleMotion.pressSpring(),
+        label = "toggleThumbWidth",
+    )
+    val targetOffset =
+        if (checked) {
+            51.dp - 2.dp - thumbWidth
+        } else {
+            2.dp
+        }
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
-        animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
+        targetValue = targetOffset,
+        animationSpec = if (reduceMotion) tween(0) else AppleMotion.pressSpring(),
         label = "toggleThumbOffset",
     )
 
@@ -1609,12 +1866,16 @@ fun AppleToggle(
                 .heightIn(min = AppleSpacing.minTouchTarget)
                 .widthIn(min = 51.dp)
                 .alpha(if (enabled) 1f else 0.45f)
+                .appleImmediatePress(enabled = enabled) { immediatePressed = it }
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     enabled = enabled,
                     role = Role.Switch,
-                    onClick = { onCheckedChange(!checked) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onCheckedChange(!checked)
+                    },
                 ).semantics {
                     toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
                     if (contentDescription != null) {
@@ -1635,7 +1896,7 @@ fun AppleToggle(
                 modifier =
                     Modifier
                         .offset(x = thumbOffset.coerceAtLeast(2.dp))
-                        .size(27.dp)
+                        .size(width = thumbWidth.coerceAtLeast(27.dp), height = 27.dp)
                         .shadow(elevation = 3.dp, shape = AppleRadii.pill, clip = false)
                         .clip(AppleRadii.pill)
                         .background(Color.White),
@@ -1755,16 +2016,22 @@ fun AppleTipPopover(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val skipInteraction = remember { MutableInteractionSource() }
+                    val skipPressed by skipInteraction.collectIsPressedAsState()
+                    var skipImmediate by remember { mutableStateOf(false) }
+                    val skipAlpha = rememberApplePressAlpha(skipPressed || skipImmediate, 0.25f, "tipSkipAlpha")
                     Box(
                         modifier =
                             Modifier
                                 .heightIn(min = AppleSpacing.minTouchTarget)
+                                .appleImmediatePress(enabled = true) { skipImmediate = it }
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = skipInteraction,
                                     indication = null,
                                     role = Role.Button,
                                     onClick = onSkip,
-                                ).padding(end = 12.dp),
+                                ).padding(end = 12.dp)
+                                .alpha(skipAlpha),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
@@ -1778,16 +2045,22 @@ fun AppleTipPopover(
                     Spacer(Modifier.weight(1f))
 
                     if (stepIndex > 0) {
+                        val prevInteraction = remember { MutableInteractionSource() }
+                        val prevPressed by prevInteraction.collectIsPressedAsState()
+                        var prevImmediate by remember { mutableStateOf(false) }
+                        val prevAlpha = rememberApplePressAlpha(prevPressed || prevImmediate, 0.25f, "tipPrevAlpha")
                         Box(
                             modifier =
                                 Modifier
                                     .heightIn(min = AppleSpacing.minTouchTarget)
+                                    .appleImmediatePress(enabled = true) { prevImmediate = it }
                                     .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
+                                        interactionSource = prevInteraction,
                                         indication = null,
                                         role = Role.Button,
                                         onClick = onPrevious,
-                                    ).padding(horizontal = 12.dp),
+                                    ).padding(horizontal = 12.dp)
+                                    .alpha(prevAlpha),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -1799,12 +2072,19 @@ fun AppleTipPopover(
                         }
                     }
 
+                    val nextInteraction = remember { MutableInteractionSource() }
+                    val nextPressed by nextInteraction.collectIsPressedAsState()
+                    var nextImmediate by remember { mutableStateOf(false) }
+                    val nextActive = nextPressed || nextImmediate
+                    val nextScale = rememberApplePressScale(nextActive, 0.97f, "tipNextScale")
+                    val nextAlpha = rememberApplePressAlpha(nextActive, 0.78f, "tipNextAlpha")
                     Box(
                         modifier =
                             Modifier
                                 .heightIn(min = AppleSpacing.minTouchTarget)
+                                .appleImmediatePress(enabled = true) { nextImmediate = it }
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = nextInteraction,
                                     indication = null,
                                     role = Role.Button,
                                     onClick = onNext,
@@ -1815,8 +2095,12 @@ fun AppleTipPopover(
                             modifier =
                                 Modifier
                                     .heightIn(min = 34.dp)
-                                    .clip(AppleRadii.pill)
+                                    .graphicsLayer {
+                                        scaleX = nextScale
+                                        scaleY = nextScale
+                                    }.clip(AppleRadii.pill)
                                     .background(colors.accentFill)
+                                    .alpha(nextAlpha)
                                     .padding(horizontal = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
