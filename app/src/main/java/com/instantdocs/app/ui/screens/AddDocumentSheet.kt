@@ -73,6 +73,7 @@ import com.instantdocs.app.ui.components.AppleListRow
 import com.instantdocs.app.ui.components.AppleNavTextButton
 import com.instantdocs.app.ui.components.AppleSecondaryButton
 import com.instantdocs.app.ui.components.AppleSheetContainer
+import com.instantdocs.app.ui.components.appleImmediatePress
 import com.instantdocs.app.ui.icons.AppleSymbols
 import com.instantdocs.app.ui.theme.AppleRadii
 import com.instantdocs.app.ui.theme.AppleSpacing
@@ -545,20 +546,23 @@ fun AddDocumentSheetContent(
                     AppleHairlineDivider()
                     val replaceInteraction = remember { MutableInteractionSource() }
                     val replacePressed by replaceInteraction.collectIsPressedAsState()
+                    var replaceImmediate by remember { mutableStateOf(false) }
+                    val replaceActive = !saving && (replacePressed || replaceImmediate)
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = AppleSpacing.minTouchTarget)
                                 .background(
-                                    if (replacePressed && !saving) colors.systemFill else Color.Transparent,
-                                ).clickable(
+                                    if (replaceActive) colors.systemFill else Color.Transparent,
+                                ).appleImmediatePress(enabled = !saving) { replaceImmediate = it }
+                                .clickable(
                                     interactionSource = replaceInteraction,
                                     indication = null,
                                     enabled = !saving,
                                     role = Role.Button,
                                     onClick = onReplaceClick,
-                                ).alpha(if (replacePressed && !saving) 0.35f else 1f),
+                                ).alpha(if (replaceActive) 0.35f else 1f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -635,16 +639,19 @@ fun AddDocumentSheetContent(
                         if (title.isNotEmpty()) {
                             val clearInteraction = remember { MutableInteractionSource() }
                             val clearPressed by clearInteraction.collectIsPressedAsState()
+                            var clearImmediate by remember { mutableStateOf(false) }
+                            val clearActive = clearPressed || clearImmediate
                             Box(
                                 modifier =
                                     Modifier
                                         .size(AppleSpacing.minTouchTarget)
+                                        .appleImmediatePress(enabled = true) { clearImmediate = it }
                                         .clickable(
                                             interactionSource = clearInteraction,
                                             indication = null,
                                             role = Role.Button,
                                             onClick = { onTitleChange("") },
-                                        ).alpha(if (clearPressed) 0.25f else 1f)
+                                        ).alpha(if (clearActive) 0.25f else 1f)
                                         .semantics { contentDescription = "Clear title" },
                                 contentAlignment = Alignment.Center,
                             ) {

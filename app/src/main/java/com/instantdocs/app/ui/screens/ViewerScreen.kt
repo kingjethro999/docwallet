@@ -83,6 +83,7 @@ import com.instantdocs.app.ui.components.AppleNavTextButton
 import com.instantdocs.app.ui.components.AppleNavigationBar
 import com.instantdocs.app.ui.components.AppleSheetAction
 import com.instantdocs.app.ui.components.AppleSheetContainer
+import com.instantdocs.app.ui.components.appleImmediatePress
 import com.instantdocs.app.ui.components.categoryColor
 import com.instantdocs.app.ui.components.categorySymbol
 import com.instantdocs.app.ui.icons.AppleSymbols
@@ -584,16 +585,19 @@ private fun EditDetailsSheet(
                     if (title.isNotEmpty()) {
                         val clearInteraction = remember { MutableInteractionSource() }
                         val clearPressed by clearInteraction.collectIsPressedAsState()
+                        var clearImmediate by remember { mutableStateOf(false) }
+                        val clearActive = clearPressed || clearImmediate
                         Box(
                             modifier =
                                 Modifier
                                     .size(AppleSpacing.minTouchTarget)
+                                    .appleImmediatePress(enabled = true) { clearImmediate = it }
                                     .clickable(
                                         interactionSource = clearInteraction,
                                         indication = null,
                                         role = Role.Button,
                                         onClick = { title = "" },
-                                    ).alpha(if (clearPressed) 0.25f else 1f)
+                                    ).alpha(if (clearActive) 0.25f else 1f)
                                     .semantics { contentDescription = "Clear title" },
                             contentAlignment = Alignment.Center,
                         ) {

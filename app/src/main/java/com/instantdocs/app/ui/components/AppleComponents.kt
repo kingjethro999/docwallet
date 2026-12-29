@@ -145,7 +145,7 @@ import kotlin.math.sin
  * react on frame zero even inside LazyColumn or verticalScroll, canceling
  * cleanly when the user drags past touch slop to scroll.
  */
-private fun Modifier.appleImmediatePress(
+fun Modifier.appleImmediatePress(
     enabled: Boolean,
     onPressChanged: (Boolean) -> Unit,
 ): Modifier =

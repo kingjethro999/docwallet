@@ -87,6 +87,7 @@ import com.instantdocs.app.ui.components.AppleSearchBar
 import com.instantdocs.app.ui.components.AppleSheetAction
 import com.instantdocs.app.ui.components.AppleTourOverlay
 import com.instantdocs.app.ui.components.DocThumbnail
+import com.instantdocs.app.ui.components.appleImmediatePress
 import com.instantdocs.app.ui.icons.AppleSymbols
 import com.instantdocs.app.ui.theme.AppleMotion
 import com.instantdocs.app.ui.theme.AppleRadii
@@ -649,14 +650,16 @@ private fun CategoryFilterBar(
             val isSelected = index == selectedIndex
             val interactionSource = remember { MutableInteractionSource() }
             val pressed by interactionSource.collectIsPressedAsState()
+            var immediatePressed by remember { mutableStateOf(false) }
+            val active = pressed || immediatePressed
             val pillScale by animateFloatAsState(
-                targetValue = if (pressed && !reduceMotion) 0.96f else 1f,
+                targetValue = if (active && !reduceMotion) 0.96f else 1f,
                 animationSpec = if (reduceMotion) tween(0) else AppleMotion.pressSpring(),
                 label = "filterPillScale_$index",
             )
             val pillAlpha by animateFloatAsState(
-                targetValue = if (pressed) 0.72f else 1f,
-                animationSpec = if (pressed) tween(0) else tween(140),
+                targetValue = if (active) 0.72f else 1f,
+                animationSpec = if (active) tween(0) else tween(140),
                 label = "filterPillAlpha_$index",
             )
             Box(
@@ -667,6 +670,7 @@ private fun CategoryFilterBar(
                             scaleY = pillScale
                         }.clip(AppleRadii.pill)
                         .background(if (isSelected) colors.accentFill else colors.tertiarySystemFill)
+                        .appleImmediatePress(enabled = true) { immediatePressed = it }
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
