@@ -53,4 +53,8 @@ object AppleSymbols {
     @DrawableRes val ExclamationTriangle: Int = R.drawable.ic_ax_warning
 
     @DrawableRes val Settings: Int = R.drawable.ic_ax_setting
+
+    @DrawableRes val Share: Int = R.drawable.ic_ax_share
+
+    @DrawableRes val Briefcase: Int = R.drawable.ic_ax_briefcase
 }
