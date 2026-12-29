@@ -1,6 +1,7 @@
 package com.instantdocs.app.ui.components
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -28,7 +29,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -61,8 +62,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,13 +75,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,7 +96,17 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.IntOffset
+import com.instantdocs.app.TourStep
+import com.instantdocs.app.TourTarget
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -1559,5 +1579,434 @@ fun AppleFabActionMenu(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun AppleToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentDescription: String? = null,
+) {
+    val colors = AppleTheme.colors
+    val reduceMotion = AppleTheme.reduceMotion
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) colors.accentFill else colors.secondarySystemFill,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+        label = "toggleTrackColor",
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 2.dp,
+        animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
+        label = "toggleThumbOffset",
+    )
+
+    Box(
+        modifier =
+            modifier
+                .heightIn(min = AppleSpacing.minTouchTarget)
+                .widthIn(min = 51.dp)
+                .alpha(if (enabled) 1f else 0.45f)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onClick = { onCheckedChange(!checked) },
+                ).semantics {
+                    toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
+                    if (contentDescription != null) {
+                        this.contentDescription = contentDescription
+                    }
+                },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(width = 51.dp, height = 31.dp)
+                    .clip(AppleRadii.pill)
+                    .background(trackColor),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .offset(x = thumbOffset.coerceAtLeast(2.dp))
+                        .size(27.dp)
+                        .shadow(elevation = 3.dp, shape = AppleRadii.pill, clip = false)
+                        .clip(AppleRadii.pill)
+                        .background(Color.White),
+            )
+        }
+    }
+}
+
+enum class PopoverArrowDirection {
+    Up,
+    Down,
+}
+
+@Composable
+fun AppleTipPopover(
+    title: String,
+    body: String,
+    @DrawableRes icon: Int,
+    stepIndex: Int,
+    totalSteps: Int,
+    arrowDirection: PopoverArrowDirection,
+    arrowOffsetXFraction: Float,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    AppleElevatedSurface {
+        val colors = AppleTheme.colors
+        val typography = AppleTheme.typography
+        val focusRequester = remember { FocusRequester() }
+        val isLastStep = stepIndex >= totalSteps - 1
+        val cardShape = RoundedCornerShape(14.dp)
+        val surfaceColor = colors.secondarySystemGroupedBackground.copy(alpha = 0.97f)
+        val borderColor = colors.separator
+        val clampedFraction = arrowOffsetXFraction.coerceIn(0.10f, 0.90f)
+
+        LaunchedEffect(stepIndex) {
+            runCatching { focusRequester.requestFocus() }
+        }
+
+        Column(
+            modifier =
+                modifier
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ).semantics {
+                        liveRegion = LiveRegionMode.Assertive
+                        contentDescription =
+                            "Tour step ${stepIndex + 1} of $totalSteps. $title. $body"
+                    },
+        ) {
+            if (arrowDirection == PopoverArrowDirection.Up) {
+                PopoverArrow(
+                    direction = PopoverArrowDirection.Up,
+                    offsetXFraction = clampedFraction,
+                    fillColor = surfaceColor,
+                    borderColor = borderColor,
+                )
+            }
+
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .shadow(elevation = 10.dp, shape = cardShape, clip = false)
+                        .clip(cardShape)
+                        .background(surfaceColor)
+                        .border(AppleSpacing.hairline, borderColor, cardShape)
+                        .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = title,
+                        style = typography.headline,
+                        color = colors.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "${stepIndex + 1} of $totalSteps",
+                        style = typography.caption1,
+                        color = colors.tertiaryLabel,
+                        maxLines = 1,
+                    )
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    text = body,
+                    style = typography.subheadline,
+                    color = colors.secondaryLabel,
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                AppleHairlineDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onSkip,
+                                ).padding(end = 12.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = "Skip",
+                            style = typography.subheadline,
+                            color = colors.secondaryLabel,
+                            maxLines = 1,
+                        )
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    if (stepIndex > 0) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .heightIn(min = AppleSpacing.minTouchTarget)
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        role = Role.Button,
+                                        onClick = onPrevious,
+                                    ).padding(horizontal = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "Previous",
+                                style = typography.subheadline.copy(fontWeight = FontWeight.Medium),
+                                color = colors.accent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier =
+                            Modifier
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = onNext,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .heightIn(min = 34.dp)
+                                    .clip(AppleRadii.pill)
+                                    .background(colors.accentFill)
+                                    .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isLastStep) "Done" else "Next",
+                                style = typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.onAccent,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (arrowDirection == PopoverArrowDirection.Down) {
+                PopoverArrow(
+                    direction = PopoverArrowDirection.Down,
+                    offsetXFraction = clampedFraction,
+                    fillColor = surfaceColor,
+                    borderColor = borderColor,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PopoverArrow(
+    direction: PopoverArrowDirection,
+    offsetXFraction: Float,
+    fillColor: Color,
+    borderColor: Color,
+) {
+    val density = LocalDensity.current
+    Canvas(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(9.dp),
+    ) {
+        val basePx = with(density) { 18.dp.toPx() }
+        val halfBase = basePx / 2f
+        val minCenter = with(density) { 24.dp.toPx() }
+        val maxCenter = (size.width - minCenter).coerceAtLeast(minCenter)
+        val cx = (size.width * offsetXFraction).coerceIn(minCenter, maxCenter)
+
+        val fillPath =
+            Path().apply {
+                if (direction == PopoverArrowDirection.Up) {
+                    moveTo(cx - halfBase, size.height)
+                    lineTo(cx, 0f)
+                    lineTo(cx + halfBase, size.height)
+                    close()
+                } else {
+                    moveTo(cx - halfBase, 0f)
+                    lineTo(cx, size.height)
+                    lineTo(cx + halfBase, 0f)
+                    close()
+                }
+            }
+        drawPath(path = fillPath, color = fillColor)
+
+        val strokePath =
+            Path().apply {
+                if (direction == PopoverArrowDirection.Up) {
+                    moveTo(cx - halfBase, size.height)
+                    lineTo(cx, 0f)
+                    lineTo(cx + halfBase, size.height)
+                } else {
+                    moveTo(cx - halfBase, 0f)
+                    lineTo(cx, size.height)
+                    lineTo(cx + halfBase, 0f)
+                }
+            }
+        drawPath(
+            path = strokePath,
+            color = borderColor,
+            style = Stroke(width = with(density) { AppleSpacing.hairline.toPx() }),
+        )
+    }
+}
+
+@Composable
+fun AppleTourOverlay(
+    steps: List<TourStep>,
+    currentStepIndex: Int,
+    targetBounds: Map<TourTarget, Rect>,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSkip: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val step = steps.getOrNull(currentStepIndex) ?: return
+    val colors = AppleTheme.colors
+    val density = LocalDensity.current
+    val statusTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
+    val accent = colors.accent
+
+    BackHandler(onBack = onSkip)
+
+    BoxWithConstraints(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onSkip,
+                ),
+    ) {
+        val containerW = constraints.maxWidth.toFloat().coerceAtLeast(1f)
+        val containerH = constraints.maxHeight.toFloat().coerceAtLeast(1f)
+        val marginPx = with(density) { 16.dp.toPx() }
+        val maxCardWidthDp = 360.dp
+        val cardWidthDp = minOf(maxWidth - 32.dp, maxCardWidthDp).coerceAtLeast(220.dp)
+        val cardWidthPx = with(density) { cardWidthDp.toPx() }
+        val ringPadPx = with(density) { 6.dp.toPx() }
+        val gapPx = with(density) { 10.dp.toPx() }
+        val safeTopPx = statusTopPx + with(density) { 12.dp.toPx() }
+        val safeBottomPx = containerH - navBottomPx - with(density) { 12.dp.toPx() }
+
+        var popoverHeightPx by remember { mutableIntStateOf(with(density) { 180.dp.roundToPx() }) }
+
+        val rawRect = targetBounds[step.target]
+        if (rawRect != null && !rawRect.isEmpty) {
+            val cornerPx =
+                if (step.target == TourTarget.Fab) {
+                    (rawRect.height + ringPadPx * 2f) / 2f
+                } else {
+                    with(density) { 12.dp.toPx() }
+                }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val topLeft = Offset(rawRect.left - ringPadPx, rawRect.top - ringPadPx)
+                val rectSize = Size(rawRect.width + ringPadPx * 2f, rawRect.height + ringPadPx * 2f)
+                val radius = CornerRadius(cornerPx, cornerPx)
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.10f),
+                    topLeft = topLeft,
+                    size = rectSize,
+                    cornerRadius = radius,
+                )
+                drawRoundRect(
+                    color = accent,
+                    topLeft = topLeft,
+                    size = rectSize,
+                    cornerRadius = radius,
+                    style = Stroke(width = with(density) { 2.dp.toPx() }),
+                )
+            }
+        }
+
+        val arrowDirection =
+            if (rawRect != null && rawRect.center.y > containerH * 0.52f) {
+                PopoverArrowDirection.Down
+            } else {
+                PopoverArrowDirection.Up
+            }
+
+        val targetCenterX = rawRect?.center?.x ?: (containerW / 2f)
+        val desiredX = targetCenterX - cardWidthPx / 2f
+        val maxPopoverX = (containerW - cardWidthPx - marginPx).coerceAtLeast(marginPx)
+        val popoverX = desiredX.coerceIn(marginPx, maxPopoverX)
+        val arrowOffsetFraction = ((targetCenterX - popoverX) / cardWidthPx).coerceIn(0.10f, 0.90f)
+
+        val desiredY =
+            when {
+                rawRect == null -> (containerH - popoverHeightPx) / 2f
+                arrowDirection == PopoverArrowDirection.Up -> rawRect.bottom + ringPadPx + gapPx
+                else -> rawRect.top - ringPadPx - gapPx - popoverHeightPx
+            }
+        val maxPopoverY = (safeBottomPx - popoverHeightPx).coerceAtLeast(safeTopPx)
+        val popoverY = desiredY.coerceIn(safeTopPx, maxPopoverY)
+
+        AppleTipPopover(
+            title = step.title,
+            body = step.body,
+            icon = step.icon,
+            stepIndex = currentStepIndex,
+            totalSteps = steps.size,
+            arrowDirection = arrowDirection,
+            arrowOffsetXFraction = arrowOffsetFraction,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onSkip = onSkip,
+            modifier =
+                Modifier
+                    .width(cardWidthDp)
+                    .onSizeChanged { popoverHeightPx = it.height }
+                    .offset { IntOffset(popoverX.roundToInt(), popoverY.roundToInt()) },
+        )
     }
 }
