@@ -8,6 +8,19 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Changed
 
+- Moved the `Instant Docs` wordmark on `SplashScreen` to the bottom safe area
+  while keeping the app icon centered.
+- Replaced the camera-only permission helper with a single live
+  `AppPermissionsController` for both Camera and Photos/Files access across
+  Android API 26 to 35, re-checking immediately on callbacks, `ON_RESUME`,
+  window focus, and return from Android Settings.
+- Globalized document categories (`Identity`, `Education`, `Work`, `Receipts`,
+  `Other` with automatic legacy migration), search synonyms, onboarding copy,
+  and previews for an international audience.
+- Replaced static tap handlers with immediate frame-zero Apple HIG tactile
+  press feedback (opacity dims, `pressSpring` micro-scale, full-bleed row
+  highlights, `AppleToggle` thumb elongation, pointer hover states, and
+  selection/long-press haptics) across every control.
 - Added a centralized `CameraPermissionController` in `permissions.kt` that
   persists whether camera access was requested, detects permanent denial
   (`shouldShowRequestPermissionRationale`), re-checks permission on
@@ -43,6 +56,11 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Added
 
+- Document sharing (`shareDocument` via `FileProvider`) from `ViewerScreen`'s
+  toolbar and action sheet, plus a long-press context menu on library rows
+  (`Open Document`, `Share Document`, `Delete Document`).
+- Official Iconsax `export-square` (`ic_ax_share.xml`) and `briefcase`
+  (`ic_ax_briefcase.xml`) vector drawables.
 - Branded adaptive boot splash screen (`SplashScreen.kt`) with the app icon
   and `Instant Docs` wordmark (`Instant` adapts to Light/Dark Mode, `Docs` uses
   brand orange) plus Android 12+ system splash themes.

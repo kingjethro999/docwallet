@@ -1,10 +1,11 @@
 # Instant Docs
 
 Instant Docs (installed Android launcher label: Docs) is an offline-first
-Android document wallet built for pulling up important files in seconds: an
-admission letter at a school gate, an ID card or NIN slip away from your
-wallet, or a payment receipt on the spot. The Android package ID is
-`com.instantdocs.app`, while the repository remains `docwallet`.
+Android document wallet built for keeping important files organized,
+searchable, and ready to share anywhere: passports, driver's licenses,
+diplomas, transcripts, employment contracts, offer letters, course
+registrations, and receipts. The Android package ID is `com.instantdocs.app`,
+while the repository remains `docwallet`.
 
 Everything stays in private app storage. OCR runs on the device with bundled
 Google ML Kit Text Recognition, and search runs in memory without a network
@@ -14,20 +15,29 @@ and Dark Mode, using a monochrome palette with one orange accent taken from
 
 ## What it does
 
-- Opens with a branded adaptive boot splash screen (`Instant` adapting to Light
-  and Dark Mode, `Docs` in brand orange).
+- Opens with a branded adaptive boot splash screen with the centered app icon
+  and `Instant Docs` anchored at the bottom (`Instant` adapting to Light and
+  Dark Mode, `Docs` in brand orange).
 - Walks first-time users through an optional Apple-style Welcome sheet,
-  inset-grouped personalization survey, runtime camera permission toggle, and
-  a 4-step contextual TipKit tour anchored to live controls (with `Skip`,
-  `Previous`, `Next`/`Done`, and replay from Settings).
-- Requests runtime camera permission safely before scanning and offers an `Open
-  Settings` fallback if permission is denied.
+  inset-grouped personalization survey, Camera and Photos/Files permission
+  toggles, and a 4-step contextual TipKit tour anchored to live controls (with
+  `Skip`, `Previous`, `Next`/`Done`, and replay from Settings).
+- Requests and re-checks runtime Camera and Photos/Files permissions live on
+  callback, resume, window focus, and return from Android Settings, with an
+  `Open Settings` fallback if denied.
+- Applies immediate frame-zero Apple HIG tactile press feedback (opacity
+  dimming, subtle spring micro-scale, full-bleed row highlights, switch thumb
+  elongation, pointer hover highlights, and purposeful haptics) with no
+  Material ripples and full Reduce Motion support.
 - Scans physical documents with the camera or imports images and PDFs from a
   bottom-anchored modal sheet (pull down to dismiss, blurred background) or
   directly from the expanding bottom-right `+ New` button (shrinks to `+` on
   scroll or touch, long press opens Scan and Upload quick actions).
 - Extracts text on the device and suggests a title and category (`Identity`,
-  `School`, `Receipt`, or `Other`).
+  `Education`, `Work`, `Receipts`, or `Other`, migrating legacy categories
+  automatically).
+- Shares any saved document cleanly via Android's share sheet from the viewer
+  toolbar, viewer actions menu, or long-press context menu on the library list.
 - Searches by plain wording with stop-word removal, synonyms, typo tolerance,
   OCR content matching, and date hints (`today`, `yesterday`, `last week`,
   `last month`, `last year`), with a category filter bar.

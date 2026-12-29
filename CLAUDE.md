@@ -3,9 +3,10 @@
 Instant Docs (installed Android launcher label: Docs) is an offline-first
 Android document wallet written in Kotlin and Jetpack Compose, with bundled
 Google ML Kit Text Recognition. The Android package ID is `com.instantdocs.app`,
-while the repository remains `docwallet`. Users scan or import documents such
-as admission letters, ID cards, NIN slips, and receipts, index their text on
-the device, search in plain language, and open any file full screen. The UI
+while the repository remains `docwallet`. Users scan or import documents such as passports, IDs, diplomas, transcripts,
+employment contracts, offer letters, course registrations, and receipts, index
+their text on the device, search in plain language, share files cleanly, and
+open any file full screen. The UI
 follows Apple's Human Interface Guidelines (HIG) in Light and Dark Mode using a
 monochrome palette with one brand orange accent derived from `icon.jpg`,
 bundled Inter typography, and Iconsax vector icons.
