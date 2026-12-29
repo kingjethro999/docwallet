@@ -17,6 +17,8 @@ val hasReleaseSigning =
         !releaseKeyAlias.isNullOrBlank() &&
         !releaseKeyPassword.isNullOrBlank()
 
+val enableAbiSplits = providers.gradleProperty("splitApks").orNull == "true"
+
 android {
     namespace = "com.instantdocs.app"
     compileSdk = 35
@@ -25,8 +27,28 @@ android {
         applicationId = "com.instantdocs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 101
-        versionName = "0.10.1"
+        versionCode = 102
+        versionName = "0.10.2"
+        if (!enableAbiSplits) {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            }
+        }
+    }
+
+    bundle {
+        abi {
+            enableSplit = true
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = enableAbiSplits
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
     }
 
     signingConfigs {
@@ -80,9 +102,11 @@ ktlint {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    val cameraxVersion = "1.5.3"
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -91,6 +115,19 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // Bundled on-device OCR (model ships in the APK, works offline after install)
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Offline computer vision engine (lazy-loaded on scanner entry, never at cold start)
+    implementation("org.opencv:opencv:4.12.0")
+    // Live CameraX viewfinder and capture for custom Apple HIG scanner UI
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-compose:$cameraxVersion")
+    // EXIF orientation normalization on capture and import
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
+    // Local-only image loader (no network artifact)
+    implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
 }

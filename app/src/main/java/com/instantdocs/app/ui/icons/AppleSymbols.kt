@@ -57,4 +57,20 @@ object AppleSymbols {
     @DrawableRes val Share: Int = R.drawable.ic_ax_share
 
     @DrawableRes val Briefcase: Int = R.drawable.ic_ax_briefcase
+
+    @DrawableRes val RotateRight: Int = R.drawable.ic_ax_rotate_right
+
+    @DrawableRes val Crop: Int = R.drawable.ic_ax_crop
+
+    @DrawableRes val Flash: Int = R.drawable.ic_ax_flash
+
+    @DrawableRes val FlashSlash: Int = R.drawable.ic_ax_flash_slash
+
+    @DrawableRes val MagicStar: Int = R.drawable.ic_ax_magic_star
+
+    @DrawableRes val Export: Int = R.drawable.ic_ax_export
+
+    @DrawableRes val Code: Int = R.drawable.ic_ax_code
+
+    @DrawableRes val Maximize: Int = R.drawable.ic_ax_maximize
 }
