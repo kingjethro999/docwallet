@@ -3,6 +3,7 @@ package com.docwallet.app.ui.screens
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -44,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -160,27 +163,39 @@ fun ViewerScreenContent(
 
     val sourceLabel = if (doc.source == "scan") "Scanned" else "Uploaded"
     val viewerBg = if (showChrome) colors.systemBackground else Color.Black
+    val hasOverlaySheet = showInfoSheet || showEditSheet
+    val viewerBlur by animateDpAsState(
+        targetValue = if (hasOverlaySheet) 14.dp else 0.dp,
+        animationSpec = tweenOrZero(reduceMotion).let { androidx.compose.animation.core.tween(it.durationMillis) },
+        label = "viewerBlur",
+    )
 
     Box(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(viewerBg)
-                .pointerInput(doc.id) {
-                    detectTapGestures(
-                        onTap = { showChrome = !showChrome },
-                        onDoubleTap = {
-                            if (scale > 1.05f) {
-                                scale = 1f
-                                offsetX = 0f
-                                offsetY = 0f
-                            } else {
-                                scale = 2.5f
-                            }
-                        },
-                    )
-                },
+                .background(viewerBg),
     ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .blur(viewerBlur)
+                    .pointerInput(doc.id) {
+                        detectTapGestures(
+                            onTap = { showChrome = !showChrome },
+                            onDoubleTap = {
+                                if (scale > 1.05f) {
+                                    scale = 1f
+                                    offsetX = 0f
+                                    offsetY = 0f
+                                } else {
+                                    scale = 2.5f
+                                }
+                            },
+                        )
+                    },
+        ) {
         // Document canvas
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -288,6 +303,29 @@ fun ViewerScreenContent(
                 }
             }
         }
+        }
+
+        // Dimming scrim behind Info / Edit sheets
+        AnimatedVisibility(
+            visible = hasOverlaySheet,
+            enter = fadeIn(tweenOrZero(reduceMotion)),
+            exit = fadeOut(tweenOrZero(reduceMotion)),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.scrim)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                showInfoSheet = false
+                                showEditSheet = false
+                            },
+                        ),
+            )
+        }
 
         // Info sheet overlay
         AnimatedVisibility(
@@ -295,11 +333,20 @@ fun ViewerScreenContent(
             enter = if (reduceMotion) fadeIn() else slideInVertically(AppleMotion.sheetSpring()) { it },
             exit = if (reduceMotion) fadeOut() else slideOutVertically(AppleMotion.standardSpring()) { it },
         ) {
-            DocumentInfoSheet(
-                doc = doc,
-                sourceLabel = sourceLabel,
-                onDismiss = { showInfoSheet = false },
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 24.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                DocumentInfoSheet(
+                    doc = doc,
+                    sourceLabel = sourceLabel,
+                    onDismiss = { showInfoSheet = false },
+                )
+            }
         }
 
         // Edit details sheet overlay
@@ -308,14 +355,23 @@ fun ViewerScreenContent(
             enter = if (reduceMotion) fadeIn() else slideInVertically(AppleMotion.sheetSpring()) { it },
             exit = if (reduceMotion) fadeOut() else slideOutVertically(AppleMotion.standardSpring()) { it },
         ) {
-            EditDetailsSheet(
-                doc = doc,
-                onDismiss = { showEditSheet = false },
-                onSave = { newTitle, newCategory ->
-                    onRenamed(newTitle, newCategory)
-                    showEditSheet = false
-                },
-            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 24.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                EditDetailsSheet(
+                    doc = doc,
+                    onDismiss = { showEditSheet = false },
+                    onSave = { newTitle, newCategory ->
+                        onRenamed(newTitle, newCategory)
+                        showEditSheet = false
+                    },
+                )
+            }
         }
     }
 
@@ -381,6 +437,7 @@ private fun DocumentInfoSheet(
     val typography = AppleTheme.typography
     AppleSheetContainer(
         title = "Document Info",
+        onDismiss = onDismiss,
         leadingContent = {},
         trailingContent = {
             AppleNavTextButton(label = "Done", emphasized = true, onClick = onDismiss)
@@ -389,10 +446,10 @@ private fun DocumentInfoSheet(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(top = 20.dp, bottom = 32.dp),
+                    .padding(top = 16.dp, bottom = 24.dp),
         ) {
             AppleInsetGroupedSection(header = "Summary") {
                 InfoRow("Title", doc.title)
@@ -459,6 +516,7 @@ private fun EditDetailsSheet(
 
     AppleSheetContainer(
         title = "Edit Details",
+        onDismiss = onDismiss,
         leadingContent = { AppleNavTextButton(label = "Cancel", onClick = onDismiss) },
         trailingContent = {
             AppleNavTextButton(
@@ -472,11 +530,11 @@ private fun EditDetailsSheet(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
                     .navigationBarsPadding()
-                    .padding(top = 20.dp, bottom = 32.dp),
+                    .padding(top = 16.dp, bottom = 24.dp),
         ) {
             AppleInsetGroupedSection(header = "Title") {
                 Row(
