@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.docwallet.app.DocItem
@@ -219,34 +221,80 @@ fun HomeSearchDarkPreview() {
     }
 }
 
+@Preview(name = "Home FAB Menu Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun HomeFabMenuLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            initialFabExpanded = false,
+            initialFabMenuOpen = true,
+        )
+    }
+}
+
+@Preview(name = "Home FAB Menu Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HomeFabMenuDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            initialFabExpanded = false,
+            initialFabMenuOpen = true,
+        )
+    }
+}
+
 @Preview(name = "Add Initial Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 fun AddInitialLightPreview() {
     AppleTheme(darkTheme = false, reduceMotion = true) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(AppleTheme.colors.scrim)
-                    .padding(top = 28.dp),
-        ) {
-            AddDocumentSheetContent(
-                hasDocument = false,
-                previewBitmap = null,
-                title = "",
-                category = "Other",
-                ocrReading = false,
-                ocrComplete = false,
-                saving = false,
-                error = null,
-                onTitleChange = {},
-                onCategoryChange = {},
-                onScanClick = {},
-                onUploadClick = {},
-                onReplaceClick = {},
-                onCancel = {},
-                onSave = {},
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = sampleDocs,
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AddDocumentSheetContent(
+                    hasDocument = false,
+                    previewBitmap = null,
+                    title = "",
+                    category = "Other",
+                    ocrReading = false,
+                    ocrComplete = false,
+                    saving = false,
+                    error = null,
+                    onTitleChange = {},
+                    onCategoryChange = {},
+                    onScanClick = {},
+                    onUploadClick = {},
+                    onReplaceClick = {},
+                    onCancel = {},
+                    onSave = {},
+                )
+            }
         }
     }
 }
@@ -255,30 +303,40 @@ fun AddInitialLightPreview() {
 @Composable
 fun AddInitialDarkPreview() {
     AppleTheme(darkTheme = true, reduceMotion = true) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(AppleTheme.colors.scrim)
-                    .padding(top = 28.dp),
-        ) {
-            AddDocumentSheetContent(
-                hasDocument = false,
-                previewBitmap = null,
-                title = "",
-                category = "Other",
-                ocrReading = false,
-                ocrComplete = false,
-                saving = false,
-                error = null,
-                onTitleChange = {},
-                onCategoryChange = {},
-                onScanClick = {},
-                onUploadClick = {},
-                onReplaceClick = {},
-                onCancel = {},
-                onSave = {},
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = sampleDocs,
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AddDocumentSheetContent(
+                    hasDocument = false,
+                    previewBitmap = null,
+                    title = "",
+                    category = "Other",
+                    ocrReading = false,
+                    ocrComplete = false,
+                    saving = false,
+                    error = null,
+                    onTitleChange = {},
+                    onCategoryChange = {},
+                    onScanClick = {},
+                    onUploadClick = {},
+                    onReplaceClick = {},
+                    onCancel = {},
+                    onSave = {},
+                )
+            }
         }
     }
 }
@@ -288,30 +346,40 @@ fun AddInitialDarkPreview() {
 fun AddLoadedLightPreview() {
     val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = false, reduceMotion = true) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(AppleTheme.colors.scrim)
-                    .padding(top = 28.dp),
-        ) {
-            AddDocumentSheetContent(
-                hasDocument = true,
-                previewBitmap = mockDoc,
-                title = "NIN Slip",
-                category = "Identity",
-                ocrReading = false,
-                ocrComplete = true,
-                saving = false,
-                error = null,
-                onTitleChange = {},
-                onCategoryChange = {},
-                onScanClick = {},
-                onUploadClick = {},
-                onReplaceClick = {},
-                onCancel = {},
-                onSave = {},
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = sampleDocs,
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AddDocumentSheetContent(
+                    hasDocument = true,
+                    previewBitmap = mockDoc,
+                    title = "NIN Slip",
+                    category = "Identity",
+                    ocrReading = false,
+                    ocrComplete = true,
+                    saving = false,
+                    error = null,
+                    onTitleChange = {},
+                    onCategoryChange = {},
+                    onScanClick = {},
+                    onUploadClick = {},
+                    onReplaceClick = {},
+                    onCancel = {},
+                    onSave = {},
+                )
+            }
         }
     }
 }
@@ -321,30 +389,40 @@ fun AddLoadedLightPreview() {
 fun AddLoadedDarkPreview() {
     val mockDoc = rememberSampleDocumentBitmap()
     AppleTheme(darkTheme = true, reduceMotion = true) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(AppleTheme.colors.scrim)
-                    .padding(top = 28.dp),
-        ) {
-            AddDocumentSheetContent(
-                hasDocument = true,
-                previewBitmap = mockDoc,
-                title = "NIN Slip",
-                category = "Identity",
-                ocrReading = false,
-                ocrComplete = true,
-                saving = false,
-                error = null,
-                onTitleChange = {},
-                onCategoryChange = {},
-                onScanClick = {},
-                onUploadClick = {},
-                onReplaceClick = {},
-                onCancel = {},
-                onSave = {},
-            )
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = sampleDocs,
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AddDocumentSheetContent(
+                    hasDocument = true,
+                    previewBitmap = mockDoc,
+                    title = "NIN Slip",
+                    category = "Identity",
+                    ocrReading = false,
+                    ocrComplete = true,
+                    saving = false,
+                    error = null,
+                    onTitleChange = {},
+                    onCategoryChange = {},
+                    onScanClick = {},
+                    onUploadClick = {},
+                    onReplaceClick = {},
+                    onCancel = {},
+                    onSave = {},
+                )
+            }
         }
     }
 }
