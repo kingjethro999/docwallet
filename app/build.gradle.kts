@@ -27,8 +27,8 @@ android {
         applicationId = "com.instantdocs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 104
-        versionName = "0.10.4"
+        versionCode = 105
+        versionName = "0.10.5"
         if (!enableAbiSplits) {
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
