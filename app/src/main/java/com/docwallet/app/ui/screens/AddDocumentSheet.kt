@@ -381,21 +381,21 @@ fun AddDocumentSheetContent(
                     }
                 }
             } else {
-                // Preview frame
-                Box(
+                // Preview card with integrated Replace Document action
+                Column(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = AppleSpacing.screenMargin),
+                            .padding(horizontal = AppleSpacing.screenMargin)
+                            .clip(AppleRadii.grouped)
+                            .background(colors.secondarySystemGroupedBackground)
+                            .border(AppleSpacing.hairline, colors.separator, AppleRadii.grouped),
                 ) {
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(220.dp)
-                                .clip(AppleRadii.grouped)
-                                .background(colors.secondarySystemGroupedBackground)
-                                .border(AppleSpacing.hairline, colors.separator, AppleRadii.grouped),
+                                .height(220.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (previewBitmap != null) {
@@ -405,34 +405,42 @@ fun AddDocumentSheetContent(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(8.dp),
+                                        .padding(12.dp),
                                 contentScale = ContentScale.Fit,
                             )
                         } else {
                             Icon(
                                 painter = painterResource(AppleSymbols.DocText),
                                 contentDescription = "Document preview",
-                                tint = colors.secondaryLabel,
+                                tint = colors.accent,
                                 modifier = Modifier.size(44.dp),
                             )
                         }
                     }
+                    AppleHairlineDivider()
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    enabled = !saving,
+                                    role = Role.Button,
+                                    onClick = onReplaceClick,
+                                ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "Replace Document",
+                            style = typography.body,
+                            color = if (saving) colors.tertiaryLabel else colors.accent,
+                        )
+                    }
                 }
 
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = AppleSpacing.screenMargin, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    AppleNavTextButton(
-                        label = "Replace",
-                        onClick = onReplaceClick,
-                        enabled = !saving,
-                    )
-                }
+                Spacer(Modifier.height(16.dp))
 
                 if (ocrReading) {
                     AppleInlineBanner(
@@ -464,8 +472,9 @@ fun AddDocumentSheetContent(
                             text = "Title",
                             style = typography.body,
                             color = colors.label,
-                            modifier = Modifier.width(64.dp),
+                            modifier = Modifier.width(56.dp),
                         )
+                        Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier.weight(1f),
                             contentAlignment = Alignment.CenterStart,
