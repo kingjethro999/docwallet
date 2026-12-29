@@ -1,9 +1,6 @@
 package com.instantdocs.app.ui.screens
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -30,7 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -48,16 +44,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.instantdocs.app.CameraPermissionStatus
 import com.instantdocs.app.Categories
 import com.instantdocs.app.OnboardingData
 import com.instantdocs.app.OnboardingStep
-import com.instantdocs.app.hasCameraPermission
 import com.instantdocs.app.nextOnboardingStep
-import com.instantdocs.app.openAppSettings
 import com.instantdocs.app.previousOnboardingStep
+import com.instantdocs.app.rememberCameraPermissionController
 import com.instantdocs.app.ui.components.AppleCategoryBadge
 import com.instantdocs.app.ui.components.AppleHairlineDivider
 import com.instantdocs.app.ui.components.AppleInlineBanner
@@ -89,34 +82,39 @@ fun OnboardingSheet(
     onSkip: () -> Unit,
     initialStep: OnboardingStep = OnboardingStep.Welcome,
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
     var step by remember { mutableStateOf(initialStep) }
     var selectedCategories by remember { mutableStateOf(initialData.preferredCategories) }
     var preferredInput by remember { mutableStateOf(initialData.preferredInput) }
-    var cameraGranted by remember { mutableStateOf(hasCameraPermission(context)) }
     var cameraDeniedHint by remember { mutableStateOf(false) }
+    var autoPromptedCamera by remember { mutableStateOf(false) }
     var wantTour by remember { mutableStateOf(true) }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    val granted = hasCameraPermission(context)
-                    cameraGranted = granted
-                    if (granted) cameraDeniedHint = false
-                }
-            }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    val cameraPermission =
+        rememberCameraPermissionController(
+            onPermissionResult = { granted, _ ->
+                cameraDeniedHint = !granted
+            },
+            onReturnedFromSettings = { granted ->
+                if (granted) cameraDeniedHint = false
+            },
+        )
+
+    LaunchedEffect(cameraPermission.isGranted) {
+        if (cameraPermission.isGranted) {
+            cameraDeniedHint = false
+        }
     }
 
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            cameraGranted = granted
-            cameraDeniedHint = !granted
+    LaunchedEffect(step) {
+        if (
+            step == OnboardingStep.SurveySetup &&
+            !autoPromptedCamera &&
+            cameraPermission.status == CameraPermissionStatus.CanRequest
+        ) {
+            autoPromptedCamera = true
+            cameraPermission.requestOrOpenSettings()
         }
+    }
 
     BackHandler {
         if (step == OnboardingStep.Welcome) {
@@ -130,7 +128,7 @@ fun OnboardingSheet(
         step = step,
         selectedCategories = selectedCategories,
         preferredInput = preferredInput,
-        cameraGranted = cameraGranted,
+        cameraGranted = cameraPermission.isGranted,
         cameraDeniedHint = cameraDeniedHint,
         wantTour = wantTour,
         onToggleCategory = { cat ->
@@ -143,13 +141,13 @@ fun OnboardingSheet(
         },
         onSelectInput = { preferredInput = it },
         onToggleCamera = { enable ->
-            if (enable && !cameraGranted) {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            } else if (!enable && cameraGranted) {
-                openAppSettings(context)
+            if (enable) {
+                cameraPermission.requestOrOpenSettings()
+            } else {
+                cameraPermission.openSettings()
             }
         },
-        onOpenSettings = { openAppSettings(context) },
+        onOpenSettings = { cameraPermission.openSettings() },
         onToggleTour = { wantTour = it },
         onBack = { step = previousOnboardingStep(step) },
         onNext = {
@@ -577,6 +575,7 @@ private fun SurveySetupBody(
             footer = "Camera access is only used when you tap Scan. You can also import photos and PDFs anytime.",
         ) {
             AppleListRow(
+                onClick = { onToggleCamera(!cameraGranted) },
                 verticalPadding = 10.dp,
                 leading = {
                     AppleCategoryBadge(category = "Camera", size = 30.dp, iconOverride = AppleSymbols.Camera)
@@ -622,6 +621,7 @@ private fun SurveySetupBody(
             footer = "Four brief tips anchored right on the library screen. You can replay them from Settings.",
         ) {
             AppleListRow(
+                onClick = { onToggleTour(!wantTour) },
                 verticalPadding = 10.dp,
                 leading = {
                     AppleCategoryBadge(category = "Tour", size = 30.dp, iconOverride = AppleSymbols.InfoCircle)

@@ -1,9 +1,6 @@
 package com.instantdocs.app.ui.screens
 
-import android.Manifest
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,19 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.instantdocs.app.hasCameraPermission
-import com.instantdocs.app.openAppSettings
+import com.instantdocs.app.CameraPermissionStatus
+import com.instantdocs.app.rememberCameraPermissionController
 import com.instantdocs.app.ui.components.AppleCategoryBadge
 import com.instantdocs.app.ui.components.AppleHairlineDivider
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
@@ -43,39 +31,18 @@ fun SettingsSheet(
     onReplayTour: () -> Unit,
     onReplayOnboarding: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var cameraGranted by remember { mutableStateOf(hasCameraPermission(context)) }
-    var deniedOnce by remember { mutableStateOf(false) }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer =
-            LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_RESUME) {
-                    cameraGranted = hasCameraPermission(context)
-                }
-            }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            cameraGranted = granted
-            if (!granted) {
-                deniedOnce = true
-            }
-        }
+    val cameraPermission = rememberCameraPermissionController()
 
     BackHandler(onBack = onDismiss)
 
     SettingsSheetContent(
-        cameraGranted = cameraGranted,
+        cameraGranted = cameraPermission.isGranted,
+        cameraPermanentlyDenied = cameraPermission.status == CameraPermissionStatus.PermanentlyDenied,
         onCameraClick = {
-            if (cameraGranted || deniedOnce) {
-                openAppSettings(context)
+            if (cameraPermission.isGranted) {
+                cameraPermission.openSettings()
             } else {
-                permissionLauncher.launch(Manifest.permission.CAMERA)
+                cameraPermission.requestOrOpenSettings()
             }
         },
         onReplayTour = onReplayTour,
@@ -92,6 +59,7 @@ fun SettingsSheetContent(
     onReplayOnboarding: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    cameraPermanentlyDenied: Boolean = false,
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
@@ -126,7 +94,12 @@ fun SettingsSheetContent(
                     },
                     trailing = {
                         Text(
-                            text = if (cameraGranted) "Allowed" else "Not Allowed",
+                            text =
+                                when {
+                                    cameraGranted -> "Allowed"
+                                    cameraPermanentlyDenied -> "Open Settings"
+                                    else -> "Not Allowed"
+                                },
                             style = typography.subheadline,
                             color = colors.secondaryLabel,
                         )
