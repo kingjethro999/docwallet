@@ -2,8 +2,10 @@ package com.instantdocs.app.ui.screens
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,15 +54,20 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
 import com.instantdocs.app.PermissionStatus
 import com.instantdocs.app.ocrText
+import com.instantdocs.app.preview.DocumentFormatResolver
+import com.instantdocs.app.preview.DocumentKind
+import com.instantdocs.app.preview.DocxParser
+import com.instantdocs.app.preview.PlainTextReader
 import com.instantdocs.app.previewBitmap
 import com.instantdocs.app.rememberAppPermissionsController
 import com.instantdocs.app.suggestTitle
@@ -89,6 +96,13 @@ enum class AddLaunchMode {
     Upload,
 }
 
+data class PreloadedDocument(
+    val file: File,
+    val mime: String,
+    val source: String,
+    val suggestedName: String = "",
+)
+
 @Composable
 fun AddDocumentSheet(
     docs: List<DocItem>,
@@ -96,6 +110,9 @@ fun AddDocumentSheet(
     onDismiss: () -> Unit,
     onSaved: (DocItem, List<DocItem>) -> Unit,
     initialMode: AddLaunchMode = AddLaunchMode.Picker,
+    preloaded: PreloadedDocument? = null,
+    onRequestScan: () -> Unit = {},
+    onRequestCropImage: (File, String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -103,11 +120,13 @@ fun AddDocumentSheet(
     var pendingFile by remember { mutableStateOf<File?>(null) }
     var pendingMime by remember { mutableStateOf("image/jpeg") }
     var pendingSource by remember { mutableStateOf("scan") }
-    var pendingIsPdf by remember { mutableStateOf(false) }
+    var pendingExt by remember { mutableStateOf("jpg") }
+    var pendingKind by remember { mutableStateOf(DocumentKind.Image) }
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Other") }
     var ocrReading by remember { mutableStateOf(false) }
     var ocrTextState by remember { mutableStateOf("") }
+    var indexedLabel by remember { mutableStateOf("Text indexed offline") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSettingsAction by remember { mutableStateOf(false) }
@@ -121,72 +140,122 @@ fun AddDocumentSheet(
         file: File,
         mime: String,
         source: String,
+        suggestedName: String = "",
     ) {
+        val ext = DocumentFormatResolver.extensionForImport(mime, suggestedName.ifBlank { file.name })
+        val resolvedMime = DocumentFormatResolver.mimeForExtension(ext, mime)
+        val kind = DocumentFormatResolver.resolve(resolvedMime, suggestedName.ifBlank { file.name })
+
         pendingFile = file
-        pendingMime = mime
+        pendingMime = resolvedMime
         pendingSource = source
-        pendingIsPdf = mime == "application/pdf"
+        pendingExt = ext
+        pendingKind = kind
+        val cleanBaseTitle =
+            suggestedName
+                .substringBeforeLast('.')
+                .replace('_', ' ')
+                .replace('-', ' ')
+                .trim()
         title = ""
         category = "Other"
         ocrTextState = ""
         error = null
+
         scope.launch {
             ocrReading = true
-            val text =
+            val extracted =
                 withContext(Dispatchers.IO) {
-                    val bmp = previewBitmap(file, mime == "application/pdf", 1600)
-                    if (bmp != null) ocrText(bmp) else ""
+                    when (kind) {
+                        DocumentKind.Image -> {
+                            val bmp = previewBitmap(file, isPdf = false, maxDim = 1600)
+                            if (bmp != null) ocrText(bmp) else ""
+                        }
+                        DocumentKind.Pdf -> {
+                            val bmp = previewBitmap(file, isPdf = true, maxDim = 1600)
+                            if (bmp != null) ocrText(bmp) else ""
+                        }
+                        DocumentKind.Docx -> DocxParser.extractPlainText(file, maxChars = 8000)
+                        DocumentKind.PlainText -> PlainTextReader.extractPreviewText(file, maxChars = 8000)
+                        DocumentKind.Unsupported -> ""
+                    }
                 }
-            ocrTextState = text
-            if (text.isNotBlank()) {
-                if (title.isBlank()) title = suggestTitle(text, "Scanned document")
-                category = Categories.classify(text)
+            ocrTextState = extracted
+            indexedLabel =
+                when (kind) {
+                    DocumentKind.Docx, DocumentKind.PlainText -> "Text extracted offline"
+                    else -> "Text indexed offline"
+                }
+            if (extracted.isNotBlank()) {
+                val fallback =
+                    cleanBaseTitle.ifBlank {
+                        if (source == "scan") "Scanned document" else "Uploaded document"
+                    }
+                if (title.isBlank()) {
+                    title = if (cleanBaseTitle.length >= 3) cleanBaseTitle else suggestTitle(extracted, fallback)
+                }
+                category = Categories.classify("$cleanBaseTitle\n$extracted")
             } else if (title.isBlank()) {
-                title = suggestTitle("", if (source == "scan") "Scanned document" else "Uploaded document")
+                val fallback =
+                    cleanBaseTitle.ifBlank {
+                        if (source == "scan") "Scanned document" else "Uploaded document"
+                    }
+                title = fallback
+                if (cleanBaseTitle.isNotBlank()) {
+                    category = Categories.classify(cleanBaseTitle)
+                }
             }
             ocrReading = false
         }
     }
 
-    val cameraLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-            val f = pendingFile
-            if (success && f != null && f.exists() && f.length() > 0) {
-                processPending(f, "image/jpeg", "scan")
-            } else if (initialMode == AddLaunchMode.Scan) {
-                pendingFile = null
-                onDismiss()
-            }
-        }
-
-    fun launchCameraInternal() {
-        try {
-            showSettingsAction = false
-            pendingScanAfterSettings = false
-            error = null
-            val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
-            pendingFile = f
-            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
-            cameraLauncher.launch(uri)
-        } catch (_: Exception) {
-            pendingFile = null
-            error = "Unable to open camera on this device."
+    LaunchedEffect(preloaded?.file?.absolutePath) {
+        if (preloaded != null && preloaded.file.exists() && preloaded.file.length() > 0L) {
+            processPending(
+                file = preloaded.file,
+                mime = preloaded.mime,
+                source = preloaded.source,
+                suggestedName = preloaded.suggestedName,
+            )
         }
     }
+
+    val photoPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val normalized = copyAndNormalizeUri(context, uri, capturesDir)
+                    if (normalized != null) {
+                        onRequestCropImage(normalized, "upload")
+                    } else {
+                        error = "Could not read that photo."
+                    }
+                }
+            }
+        }
 
     val docLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 scope.launch {
                     try {
-                        val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                        val ext =
-                            when (mime) {
-                                "application/pdf" -> "pdf"
-                                "image/png" -> "png"
-                                else -> "jpg"
+                        val displayName = queryDisplayName(context.contentResolver, uri)
+                        val rawMime = context.contentResolver.getType(uri)
+                        val ext = DocumentFormatResolver.extensionForImport(rawMime, displayName)
+                        val resolvedMime = DocumentFormatResolver.mimeForExtension(ext, rawMime)
+                        val kind = DocumentFormatResolver.resolve(resolvedMime, displayName.ifBlank { "file.$ext" })
+
+                        if (kind == DocumentKind.Image) {
+                            val normalized = copyAndNormalizeUri(context, uri, capturesDir)
+                            if (normalized != null) {
+                                onRequestCropImage(normalized, "upload")
+                            } else {
+                                error = "Could not read that image."
                             }
-                        val f =
+                            return@launch
+                        }
+
+                        val destFile =
                             withContext(Dispatchers.IO) {
                                 val dest = File(capturesDir, "upload_${System.currentTimeMillis()}.$ext")
                                 context.contentResolver.openInputStream(uri)?.use { input ->
@@ -194,8 +263,8 @@ fun AddDocumentSheet(
                                 }
                                 dest
                             }
-                        if (f.exists() && f.length() > 0) {
-                            processPending(f, mime, "upload")
+                        if (destFile.exists() && destFile.length() > 0) {
+                            processPending(destFile, resolvedMime, "upload", displayName)
                         } else {
                             error = "Could not read that file."
                         }
@@ -203,7 +272,7 @@ fun AddDocumentSheet(
                         error = "Could not read that file."
                     }
                 }
-            } else if (initialMode == AddLaunchMode.Upload) {
+            } else if (initialMode == AddLaunchMode.Upload && preloaded == null) {
                 onDismiss()
             }
         }
@@ -212,23 +281,23 @@ fun AddDocumentSheet(
         rememberAppPermissionsController(
             onCameraResult = { granted, status ->
                 if (granted) {
-                    launchCameraInternal()
+                    onRequestScan()
                 } else {
                     showSettingsAction = true
                     error =
                         if (status == PermissionStatus.PermanentlyDenied) {
                             "Camera access is turned off in Android Settings. " +
-                                "Open Settings to allow scanning, or import a photo or PDF."
+                                "Open Settings to allow scanning, or import a file."
                         } else {
                             "Camera permission is needed to scan documents. " +
-                                "Allow it or import a photo or PDF."
+                                "Allow it or import a file."
                         }
                 }
             },
             onFilesResult = { _, _ ->
                 if (pendingUploadAfterPermission) {
                     pendingUploadAfterPermission = false
-                    docLauncher.launch(arrayOf("image/*", "application/pdf"))
+                    docLauncher.launch(arrayOf("*/*"))
                 }
             },
             onReturnedFromSettings = { cameraGranted, _ ->
@@ -237,7 +306,7 @@ fun AddDocumentSheet(
                     showSettingsAction = false
                     if (pendingScanAfterSettings) {
                         pendingScanAfterSettings = false
-                        launchCameraInternal()
+                        onRequestScan()
                     }
                 }
             },
@@ -252,12 +321,12 @@ fun AddDocumentSheet(
 
     fun launchCamera() {
         when (permissions.refreshCamera()) {
-            PermissionStatus.Granted -> launchCameraInternal()
+            PermissionStatus.Granted -> onRequestScan()
             PermissionStatus.PermanentlyDenied -> {
                 showSettingsAction = true
                 error =
                     "Camera access is turned off in Android Settings. " +
-                    "Open Settings to allow scanning, or import a photo or PDF."
+                    "Open Settings to allow scanning, or import a file."
             }
             PermissionStatus.Limited,
             PermissionStatus.CanRequest,
@@ -271,12 +340,12 @@ fun AddDocumentSheet(
             pendingUploadAfterPermission = true
             permissions.requestFiles()
         } else {
-            docLauncher.launch(arrayOf("image/*", "application/pdf"))
+            docLauncher.launch(arrayOf("*/*"))
         }
     }
 
-    LaunchedEffect(initialMode) {
-        if (!autoLaunched) {
+    LaunchedEffect(initialMode, preloaded) {
+        if (!autoLaunched && preloaded == null) {
             when (initialMode) {
                 AddLaunchMode.Scan -> {
                     autoLaunched = true
@@ -291,11 +360,12 @@ fun AddDocumentSheet(
         }
     }
 
-    val previewBmp by produceState<Bitmap?>(null, pendingFile?.absolutePath, pendingIsPdf) {
+    val canRenderBitmapPreview = pendingKind == DocumentKind.Image || pendingKind == DocumentKind.Pdf
+    val previewBmp by produceState<Bitmap?>(null, pendingFile?.absolutePath, pendingKind) {
         val file = pendingFile
         value =
-            if (file != null && file.exists() && file.length() > 0) {
-                withContext(Dispatchers.IO) { previewBitmap(file, pendingIsPdf, 1200) }
+            if (canRenderBitmapPreview && file != null && file.exists() && file.length() > 0) {
+                withContext(Dispatchers.IO) { previewBitmap(file, pendingKind == DocumentKind.Pdf, 1200) }
             } else {
                 null
             }
@@ -304,14 +374,39 @@ fun AddDocumentSheet(
     BackHandler(enabled = !saving) { onDismiss() }
 
     val hasReadyFile = pendingFile?.let { it.exists() && it.length() > 0 } == true
+    val fileBadge =
+        if (!canRenderBitmapPreview && hasReadyFile) {
+            DocumentFormatResolver.shortBadgeLabel(pendingMime, pendingFile?.name ?: "file.$pendingExt")
+        } else {
+            null
+        }
+    val fileSubtitle =
+        if (!canRenderBitmapPreview && hasReadyFile) {
+            val typeLabel = DocumentFormatResolver.friendlyTypeLabel(pendingMime, "file.$pendingExt")
+            val sizeLabel = DocumentFormatResolver.formatFileSize(pendingFile?.length() ?: 0L)
+            "$typeLabel · $sizeLabel"
+        } else {
+            null
+        }
 
     AddDocumentSheetContent(
         hasDocument = hasReadyFile,
         previewBitmap = previewBmp,
+        fileBadge = fileBadge,
+        fileSubtitle = fileSubtitle,
+        textSnippet =
+            if (pendingKind == DocumentKind.PlainText ||
+                pendingKind == DocumentKind.Docx
+            ) {
+                ocrTextState.take(280)
+            } else {
+                null
+            },
         title = title,
         category = category,
         ocrReading = ocrReading,
         ocrComplete = !ocrReading && ocrTextState.isNotBlank(),
+        indexedLabel = indexedLabel,
         saving = saving,
         error = error,
         showSettingsAction = showSettingsAction,
@@ -322,6 +417,11 @@ fun AddDocumentSheet(
         onTitleChange = { title = it },
         onCategoryChange = { category = it },
         onScanClick = { launchCamera() },
+        onChoosePhotoClick = {
+            photoPicker.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+            )
+        },
         onUploadClick = { launchDocumentPicker() },
         onReplaceClick = {
             pendingFile = null
@@ -336,16 +436,10 @@ fun AddDocumentSheet(
             scope.launch {
                 val saved =
                     withContext(Dispatchers.IO) {
-                        val ext =
-                            when (pendingMime) {
-                                "application/pdf" -> "pdf"
-                                "image/png" -> "png"
-                                else -> "jpg"
-                            }
                         store.save(
                             existing = docs,
                             bytes = file.readBytes(),
-                            ext = ext,
+                            ext = pendingExt,
                             mime = pendingMime,
                             title = title.trim(),
                             category = category,
@@ -359,6 +453,21 @@ fun AddDocumentSheet(
         },
     )
 }
+
+private fun queryDisplayName(
+    contentResolver: android.content.ContentResolver,
+    uri: Uri,
+): String =
+    runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx) else null
+            } else {
+                null
+            }
+        }
+    }.getOrNull().orEmpty()
 
 @Composable
 fun AddDocumentSheetContent(
@@ -378,6 +487,11 @@ fun AddDocumentSheetContent(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    onChoosePhotoClick: () -> Unit = onUploadClick,
+    fileBadge: String? = null,
+    fileSubtitle: String? = null,
+    textSnippet: String? = null,
+    indexedLabel: String = "Text indexed offline",
     showSettingsAction: Boolean = false,
     onOpenSettings: () -> Unit = {},
 ) {
@@ -426,7 +540,9 @@ fun AddDocumentSheetContent(
             if (!hasDocument) {
                 AppleInsetGroupedSection(
                     header = "Capture",
-                    footer = "Text is indexed offline on this device so you can find documents by what they say.",
+                    footer =
+                        "Scans use automatic corner detection and perspective alignment. " +
+                            "Text is indexed offline on this device.",
                 ) {
                     AppleListRow(
                         onClick = onScanClick,
@@ -448,7 +564,35 @@ fun AddDocumentSheetContent(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Camera capture for IDs, letters, or receipts",
+                            text = "Live camera with auto-crop and multi-page PDF",
+                            style = typography.footnote,
+                            color = colors.secondaryLabel,
+                        )
+                    }
+
+                    AppleHairlineDivider(startIndent = 62.dp)
+
+                    AppleListRow(
+                        onClick = onChoosePhotoClick,
+                        showChevron = true,
+                        verticalPadding = 12.dp,
+                        leading = {
+                            AppleCategoryBadge(
+                                category = "Photo",
+                                size = 34.dp,
+                                prominent = true,
+                                iconOverride = AppleSymbols.PhotoOnRectangle,
+                            )
+                        },
+                    ) {
+                        Text(
+                            text = "Choose Photo",
+                            style = typography.headline,
+                            color = colors.label,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Crop and straighten an image from your library",
                             style = typography.footnote,
                             color = colors.secondaryLabel,
                         )
@@ -470,13 +614,13 @@ fun AddDocumentSheetContent(
                         },
                     ) {
                         Text(
-                            text = "Choose Photo or PDF",
+                            text = "Import File",
                             style = typography.headline,
                             color = colors.label,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Import from library or files",
+                            text = "PDF, DOCX, TXT, Markdown, CSV, JSON, or images",
                             style = typography.footnote,
                             color = colors.secondaryLabel,
                         )
@@ -521,26 +665,66 @@ fun AddDocumentSheetContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .height(220.dp),
+                                .height(if (previewBitmap != null) 220.dp else 148.dp)
+                                .padding(16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (previewBitmap != null) {
-                            Image(
-                                bitmap = previewBitmap.asImageBitmap(),
-                                contentDescription = "Document preview",
-                                modifier =
-                                    Modifier
-                                        .fillMaxSize()
-                                        .padding(12.dp),
-                                contentScale = ContentScale.Fit,
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(AppleSymbols.DocText),
-                                contentDescription = "Document preview",
-                                tint = colors.accent,
-                                modifier = Modifier.size(44.dp),
-                            )
+                        when {
+                            previewBitmap != null -> {
+                                Image(
+                                    bitmap = previewBitmap.asImageBitmap(),
+                                    contentDescription = "Document preview",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Fit,
+                                )
+                            }
+                            !textSnippet.isNullOrBlank() -> {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalAlignment = Alignment.Start,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            painter = painterResource(AppleSymbols.DocText),
+                                            contentDescription = null,
+                                            tint = colors.accent,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = fileSubtitle ?: fileBadge.orEmpty(),
+                                            style = typography.caption1.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.secondaryLabel,
+                                        )
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = textSnippet,
+                                        style = typography.footnote,
+                                        color = colors.label,
+                                        maxLines = 4,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            else -> {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        painter = painterResource(AppleSymbols.DocText),
+                                        contentDescription = "Document preview",
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(40.dp),
+                                    )
+                                    if (!fileBadge.isNullOrBlank()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = fileSubtitle ?: fileBadge,
+                                            style = typography.footnote.copy(fontWeight = FontWeight.Medium),
+                                            color = colors.secondaryLabel,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     AppleHairlineDivider()
@@ -577,14 +761,14 @@ fun AddDocumentSheetContent(
 
                 if (ocrReading) {
                     AppleInlineBanner(
-                        text = "Reading text offline…",
+                        text = "Reading text offline...",
                         loading = true,
                         modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
                     )
                     Spacer(Modifier.height(16.dp))
                 } else if (ocrComplete) {
                     AppleInlineBanner(
-                        text = "Text indexed offline",
+                        text = indexedLabel,
                         icon = AppleSymbols.TextViewfinder,
                         tint = colors.accent,
                         modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),

@@ -69,6 +69,8 @@ import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
 import com.instantdocs.app.SearchEngine
 import com.instantdocs.app.TourTarget
+import com.instantdocs.app.preview.DocumentFormatResolver
+import com.instantdocs.app.preview.DocumentKind
 import com.instantdocs.app.previewBitmap
 import com.instantdocs.app.shareDocument
 import com.instantdocs.app.ui.components.AppleActionSheet
@@ -144,13 +146,25 @@ fun HomeScreen(
         onDeleteDoc = onDeleteDoc,
         onOpen = onOpen,
         thumbnailContent = { doc ->
-            val bmp by produceState<Bitmap?>(null, doc.id) {
+            val kind = remember(doc.mime, doc.fileName) { DocumentFormatResolver.resolve(doc.mime, doc.fileName) }
+            val hasVisualPreview = kind == DocumentKind.Image || kind == DocumentKind.Pdf
+            val bmp by produceState<Bitmap?>(null, doc.id, doc.fileName, hasVisualPreview) {
                 value =
-                    withContext(Dispatchers.IO) {
-                        previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 400)
+                    if (hasVisualPreview) {
+                        withContext(Dispatchers.IO) {
+                            previewBitmap(store.fileFor(doc), kind == DocumentKind.Pdf, 400)
+                        }
+                    } else {
+                        null
                     }
             }
-            DocThumbnail(doc = doc, bitmap = bmp)
+            val badge =
+                if (!hasVisualPreview) {
+                    DocumentFormatResolver.shortBadgeLabel(doc.mime, doc.fileName)
+                } else {
+                    null
+                }
+            DocThumbnail(doc = doc, bitmap = bmp, formatBadge = badge)
         },
     )
 }

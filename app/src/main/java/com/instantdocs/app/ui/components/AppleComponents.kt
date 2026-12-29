@@ -1597,8 +1597,10 @@ fun DocThumbnail(
     doc: DocItem,
     bitmap: Bitmap?,
     modifier: Modifier = Modifier,
+    formatBadge: String? = null,
 ) {
     val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
     Box(
         modifier =
             modifier
@@ -1608,20 +1610,43 @@ fun DocThumbnail(
                 .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.categoryBadge),
         contentAlignment = Alignment.Center,
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            Icon(
-                painter = painterResource(categorySymbol(doc.category)),
-                contentDescription = null,
-                tint = categoryColor(doc.category),
-                modifier = Modifier.size(22.dp),
-            )
+        when {
+            bitmap != null -> {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            !formatBadge.isNullOrBlank() -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(AppleSymbols.DocText),
+                        contentDescription = null,
+                        tint = categoryColor(doc.category),
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = formatBadge,
+                        style = typography.caption2.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.secondaryLabel,
+                        maxLines = 1,
+                    )
+                }
+            }
+            else -> {
+                Icon(
+                    painter = painterResource(categorySymbol(doc.category)),
+                    contentDescription = null,
+                    tint = categoryColor(doc.category),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

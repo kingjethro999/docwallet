@@ -135,6 +135,39 @@ class DocStore(
         persist(updated)
         return updated
     }
+
+    fun replaceFile(
+        docs: List<DocItem>,
+        docId: String,
+        bytes: ByteArray,
+        ext: String,
+        mime: String,
+        ocrText: String,
+    ): List<DocItem> {
+        val existingDoc = docs.firstOrNull { it.id == docId } ?: return docs
+        val newFileName = "$docId.$ext"
+        if (existingDoc.fileName != newFileName) {
+            runCatching { fileFor(existingDoc).delete() }
+        }
+        File(docsDir, newFileName).writeBytes(bytes)
+        val updated =
+            docs.map {
+                if (it.id == docId) {
+                    it.copy(
+                        fileName = newFileName,
+                        mime = mime,
+                        ocrText = ocrText,
+                    )
+                } else {
+                    it
+                }
+            }
+        persist(updated)
+        return updated
+    }
+
+    fun fileSizeBytes(doc: DocItem): Long =
+        runCatching { fileFor(doc).takeIf { it.exists() }?.length() ?: 0L }.getOrDefault(0L)
 }
 
 fun shareDocument(
@@ -155,6 +188,30 @@ fun shareDocument(
             }
         val chooser =
             Intent.createChooser(sendIntent, "Share ${doc.title}").apply {
+                if (context.findActivity() == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+        context.startActivity(chooser)
+    }.isSuccess
+}
+
+fun openDocumentExternally(
+    context: Context,
+    store: DocStore,
+    doc: DocItem,
+): Boolean {
+    val file = store.fileFor(doc)
+    if (!file.exists()) return false
+    return runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val viewIntent =
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, doc.mime.ifBlank { "*/*" })
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        val chooser =
+            Intent.createChooser(viewIntent, "Open ${doc.title}").apply {
                 if (context.findActivity() == null) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }

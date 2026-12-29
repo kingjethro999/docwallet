@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -21,14 +22,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -42,8 +47,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,7 +72,10 @@ import androidx.compose.ui.unit.dp
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
-import com.instantdocs.app.previewBitmap
+import com.instantdocs.app.openDocumentExternally
+import com.instantdocs.app.preview.DocumentFormatResolver
+import com.instantdocs.app.preview.DocumentKind
+import com.instantdocs.app.scanner.PdfBundler
 import com.instantdocs.app.shareDocument
 import com.instantdocs.app.ui.components.AppleActionSheet
 import com.instantdocs.app.ui.components.AppleActivityIndicator
@@ -75,6 +83,7 @@ import com.instantdocs.app.ui.components.AppleAlertAction
 import com.instantdocs.app.ui.components.AppleAlertDialog
 import com.instantdocs.app.ui.components.AppleCategoryBadge
 import com.instantdocs.app.ui.components.AppleHairlineDivider
+import com.instantdocs.app.ui.components.AppleInlineBanner
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
 import com.instantdocs.app.ui.components.AppleListRow
 import com.instantdocs.app.ui.components.AppleNavBackButton
@@ -91,8 +100,16 @@ import com.instantdocs.app.ui.theme.AppleMotion
 import com.instantdocs.app.ui.theme.AppleSpacing
 import com.instantdocs.app.ui.theme.AppleTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
+/**
+ * Unified zero-WebView Apple HIG Document Previewer shell dispatching by
+ * MIME type / file extension to native Image, PDF, DOCX, Plain Text, or
+ * ContentUnavailableView renderers.
+ */
 @Composable
 fun ViewerScreen(
     doc: DocItem,
@@ -101,28 +118,107 @@ fun ViewerScreen(
     onShown: (DocItem) -> Unit,
     onRenamed: (String, String) -> Unit,
     onDeleted: () -> Unit,
+    onCropImage: (DocItem, File) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val file = remember(doc.id, doc.fileName) { store.fileFor(doc) }
+    val fileSize = remember(doc.id, doc.fileName) { store.fileSizeBytes(doc) }
+    val kind = remember(doc.mime, doc.fileName) { DocumentFormatResolver.resolve(doc.mime, doc.fileName) }
+    var monospace by remember(doc.id) {
+        mutableStateOf(DocumentFormatResolver.isCodeLikeText(doc.mime, doc.fileName))
+    }
+    var statusBanner by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
     LaunchedEffect(doc.id) { onShown(doc) }
 
-    val bmp by produceState<Bitmap?>(null, doc.id) {
-        value =
-            withContext(Dispatchers.IO) {
-                previewBitmap(store.fileFor(doc), doc.mime == "application/pdf", 2048)
-            }
+    LaunchedEffect(statusBanner) {
+        if (statusBanner != null) {
+            delay(2200L)
+            statusBanner = null
+        }
     }
 
-    ViewerScreenContent(
+    fun exportToDownloads() {
+        scope.launch {
+            val ext = DocumentFormatResolver.extensionFromName(doc.fileName).ifBlank { "bin" }
+            val exportName =
+                if (doc.title.endsWith(".$ext", ignoreCase = true)) {
+                    doc.title
+                } else {
+                    "${doc.title}.$ext"
+                }
+            val ok =
+                withContext(Dispatchers.IO) {
+                    PdfBundler.exportFileToDownloads(context, file, exportName, doc.mime)
+                }
+            statusBanner =
+                if (ok) {
+                    "Saved to Downloads" to false
+                } else {
+                    "Unable to save file" to true
+                }
+        }
+    }
+
+    DocumentViewerShell(
         doc = doc,
-        bitmap = bmp,
-        isLoading = bmp == null,
+        kind = kind,
+        fileSizeBytes = fileSize,
+        monospace = monospace,
+        statusBanner = statusBanner,
+        onToggleMonospace = { monospace = !monospace },
         onBack = onBack,
         onShare = { shareDocument(context, store, doc) },
+        onExport = { exportToDownloads() },
+        onOpenExternally = { openDocumentExternally(context, store, doc) },
+        onCrop = { onCropImage(doc, file) },
         onRenamed = onRenamed,
         onDeleted = onDeleted,
-    )
+    ) { topPad, bottomPad, onScrolledChange, onToggleChrome ->
+        when (kind) {
+            DocumentKind.Image ->
+                ImageDocumentRenderer(
+                    file = file,
+                    contentDescription = doc.title,
+                    onToggleChrome = onToggleChrome,
+                )
+            DocumentKind.Pdf ->
+                PdfDocumentRenderer(
+                    file = file,
+                    title = doc.title,
+                    topBarInsetPadding = topPad,
+                    bottomBarInsetPadding = bottomPad,
+                    onScrolledChange = onScrolledChange,
+                    onToggleChrome = onToggleChrome,
+                )
+            DocumentKind.Docx ->
+                DocxDocumentRenderer(
+                    file = file,
+                    topBarInsetPadding = topPad,
+                    bottomBarInsetPadding = bottomPad,
+                    onScrolledChange = onScrolledChange,
+                    onOpenExternally = { openDocumentExternally(context, store, doc) },
+                )
+            DocumentKind.PlainText ->
+                PlainTextDocumentRenderer(
+                    file = file,
+                    monospace = monospace,
+                    topBarInsetPadding = topPad,
+                    bottomBarInsetPadding = bottomPad,
+                    onScrolledChange = onScrolledChange,
+                )
+            DocumentKind.Unsupported ->
+                UnsupportedDocumentRenderer(
+                    doc = doc,
+                    fileSizeBytes = fileSize,
+                    onOpenExternally = { openDocumentExternally(context, store, doc) },
+                )
+        }
+    }
 }
 
+/** Preview-friendly wrapper for static bitmap viewer previews. */
 @Composable
 fun ViewerScreenContent(
     doc: DocItem,
@@ -135,14 +231,6 @@ fun ViewerScreenContent(
     onShare: () -> Unit = {},
 ) {
     val colors = AppleTheme.colors
-    val reduceMotion = AppleTheme.reduceMotion
-
-    var showChrome by remember { mutableStateOf(true) }
-    var showActionSheet by remember { mutableStateOf(false) }
-    var showInfoSheet by remember { mutableStateOf(false) }
-    var showEditSheet by remember { mutableStateOf(false) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
-
     var scale by remember(doc.id) { mutableFloatStateOf(1f) }
     var offsetX by remember(doc.id) { mutableFloatStateOf(0f) }
     var offsetY by remember(doc.id) { mutableFloatStateOf(0f) }
@@ -159,43 +247,29 @@ fun ViewerScreenContent(
             }
         }
 
-    BackHandler {
-        when {
-            showDeleteDialog -> showDeleteDialog = false
-            showActionSheet -> showActionSheet = false
-            showInfoSheet -> showInfoSheet = false
-            showEditSheet -> showEditSheet = false
-            else -> onBack()
-        }
-    }
-
-    val sourceLabel = if (doc.source == "scan") "Scanned" else "Uploaded"
-    val viewerBg = if (showChrome) colors.systemBackground else Color.Black
-    val hasOverlaySheet = showInfoSheet || showEditSheet
-    val viewerBlur by animateDpAsState(
-        targetValue = if (hasOverlaySheet) 14.dp else 0.dp,
-        animationSpec =
-            tweenOrZero(reduceMotion).let {
-                androidx.compose.animation.core
-                    .tween(it.durationMillis)
-            },
-        label = "viewerBlur",
-    )
-
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .background(viewerBg),
-    ) {
+    DocumentViewerShell(
+        doc = doc,
+        kind = DocumentFormatResolver.resolve(doc.mime, doc.fileName),
+        fileSizeBytes = 0L,
+        monospace = false,
+        statusBanner = null,
+        onToggleMonospace = {},
+        onBack = onBack,
+        onShare = onShare,
+        onExport = {},
+        onOpenExternally = {},
+        onCrop = {},
+        onRenamed = onRenamed,
+        onDeleted = onDeleted,
+        modifier = modifier,
+    ) { _, _, _, onToggleChrome ->
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .blur(viewerBlur)
                     .pointerInput(doc.id) {
                         detectTapGestures(
-                            onTap = { showChrome = !showChrome },
+                            onTap = { onToggleChrome() },
                             onDoubleTap = {
                                 if (scale > 1.05f) {
                                     scale = 1f
@@ -207,62 +281,146 @@ fun ViewerScreenContent(
                             },
                         )
                     },
+            contentAlignment = Alignment.Center,
         ) {
-            // Document canvas
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    bitmap != null -> {
-                        Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = doc.title,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        scaleX = scale
-                                        scaleY = scale
-                                        translationX = offsetX
-                                        translationY = offsetY
-                                    }.transformable(transformState),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-                    isLoading -> {
-                        AppleActivityIndicator(
-                            color = if (showChrome) colors.secondaryLabel else Color.White,
-                            size = 26.dp,
-                        )
-                    }
-                    else -> {
-                        Icon(
-                            painter = painterResource(categorySymbol(doc.category)),
-                            contentDescription = doc.title,
-                            tint = categoryColor(doc.category),
-                            modifier = Modifier.size(64.dp),
-                        )
-                    }
+            when {
+                bitmap != null -> {
+                    Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = doc.title,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationX = offsetX
+                                    translationY = offsetY
+                                }.transformable(transformState),
+                        contentScale = ContentScale.Fit,
+                    )
+                }
+                isLoading -> {
+                    AppleActivityIndicator(color = colors.secondaryLabel, size = 26.dp)
+                }
+                else -> {
+                    Icon(
+                        painter = painterResource(categorySymbol(doc.category)),
+                        contentDescription = doc.title,
+                        tint = categoryColor(doc.category),
+                        modifier = Modifier.size(64.dp),
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DocumentViewerShell(
+    doc: DocItem,
+    kind: DocumentKind,
+    fileSizeBytes: Long,
+    monospace: Boolean,
+    statusBanner: Pair<String, Boolean>?,
+    onToggleMonospace: () -> Unit,
+    onBack: () -> Unit,
+    onShare: () -> Unit,
+    onExport: () -> Unit,
+    onOpenExternally: () -> Unit,
+    onCrop: () -> Unit,
+    onRenamed: (String, String) -> Unit,
+    onDeleted: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (
+        topBarInsetPadding: androidx.compose.ui.unit.Dp,
+        bottomBarInsetPadding: androidx.compose.ui.unit.Dp,
+        onScrolledChange: (Boolean) -> Unit,
+        onToggleChrome: () -> Unit,
+    ) -> Unit,
+) {
+    val colors = AppleTheme.colors
+    val reduceMotion = AppleTheme.reduceMotion
+
+    var showChrome by remember { mutableStateOf(true) }
+    var contentScrolled by remember(doc.id) { mutableStateOf(false) }
+    var showActionSheet by remember { mutableStateOf(false) }
+    var showInfoSheet by remember { mutableStateOf(false) }
+    var showEditSheet by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    BackHandler {
+        when {
+            showDeleteDialog -> showDeleteDialog = false
+            showActionSheet -> showActionSheet = false
+            showInfoSheet -> showInfoSheet = false
+            showEditSheet -> showEditSheet = false
+            else -> onBack()
+        }
+    }
+
+    val typeLabel =
+        remember(doc.mime, doc.fileName) { DocumentFormatResolver.friendlyTypeLabel(doc.mime, doc.fileName) }
+    val sourceLabel = if (doc.source == "scan") "Scanned" else "Uploaded"
+    val viewerBg =
+        when {
+            !showChrome && kind == DocumentKind.Image -> Color.Black
+            kind == DocumentKind.Image -> colors.systemBackground
+            else -> colors.systemGroupedBackground
+        }
+    val hasOverlaySheet = showInfoSheet || showEditSheet
+    val viewerBlur by animateDpAsState(
+        targetValue = if (hasOverlaySheet) 14.dp else 0.dp,
+        animationSpec = tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180),
+        label = "viewerBlur",
+    )
+    val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 52.dp
+    val bottomBarInset =
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + AppleSpacing.toolbarHeight
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(viewerBg),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .blur(viewerBlur),
+        ) {
+            content(
+                topBarInset,
+                bottomBarInset,
+                { contentScrolled = it },
+                { showChrome = !showChrome },
+            )
 
             // Top translucent navigation bar
             AnimatedVisibility(
-                visible = showChrome,
+                visible = showChrome || kind != DocumentKind.Image,
                 enter = fadeIn(tweenOrZero(reduceMotion)),
                 exit = fadeOut(tweenOrZero(reduceMotion)),
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 AppleNavigationBar(
                     title = doc.title,
-                    subtitle = "${doc.category} · ${formatDocDate(doc.createdAt)}",
-                    scrolled = true,
+                    subtitle = "${doc.category} · $typeLabel",
+                    scrolled = contentScrolled || kind == DocumentKind.Image,
                     transparentWhenTop = false,
                     leadingContent = {
                         AppleNavBackButton(label = "Back", onClick = onBack)
                     },
                     trailingContent = {
+                        if (kind == DocumentKind.PlainText) {
+                            AppleNavIconButton(
+                                icon = AppleSymbols.Code,
+                                contentDescription = if (monospace) "Proportional font" else "Monospace font",
+                                tint = if (monospace) colors.accent else colors.secondaryLabel,
+                                onClick = onToggleMonospace,
+                            )
+                        }
                         AppleNavIconButton(
                             icon = AppleSymbols.EllipsisCircle,
                             contentDescription = "Document actions",
@@ -272,9 +430,29 @@ fun ViewerScreenContent(
                 )
             }
 
+            // Transient export confirmation banner
+            AnimatedVisibility(
+                visible = statusBanner != null,
+                enter = fadeIn(tweenOrZero(reduceMotion)),
+                exit = fadeOut(tweenOrZero(reduceMotion)),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp, vertical = bottomBarInset + 12.dp),
+            ) {
+                statusBanner?.let { (message, isError) ->
+                    AppleInlineBanner(
+                        text = message,
+                        icon = if (isError) AppleSymbols.ExclamationTriangle else AppleSymbols.Checkmark,
+                        isError = isError,
+                        tint = if (isError) colors.destructiveText else colors.accent,
+                    )
+                }
+            }
+
             // Bottom translucent iOS Quick Look toolbar
             AnimatedVisibility(
-                visible = showChrome,
+                visible = showChrome || kind != DocumentKind.Image,
                 enter = fadeIn(tweenOrZero(reduceMotion)),
                 exit = fadeOut(tweenOrZero(reduceMotion)),
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -292,7 +470,7 @@ fun ViewerScreenContent(
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
                                 .height(AppleSpacing.toolbarHeight)
-                                .padding(horizontal = 24.dp),
+                                .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -302,14 +480,27 @@ fun ViewerScreenContent(
                             onClick = onShare,
                         )
                         AppleNavIconButton(
+                            icon = AppleSymbols.Export,
+                            contentDescription = "Save to Downloads",
+                            onClick = onExport,
+                        )
+                        if (kind == DocumentKind.Image) {
+                            AppleNavIconButton(
+                                icon = AppleSymbols.Crop,
+                                contentDescription = "Crop and enhance",
+                                onClick = onCrop,
+                            )
+                        } else {
+                            AppleNavIconButton(
+                                icon = AppleSymbols.Pencil,
+                                contentDescription = "Edit details",
+                                onClick = { showEditSheet = true },
+                            )
+                        }
+                        AppleNavIconButton(
                             icon = AppleSymbols.InfoCircle,
                             contentDescription = "Document info",
                             onClick = { showInfoSheet = true },
-                        )
-                        AppleNavIconButton(
-                            icon = AppleSymbols.Pencil,
-                            contentDescription = "Edit details",
-                            onClick = { showEditSheet = true },
                         )
                         AppleNavIconButton(
                             icon = AppleSymbols.Trash,
@@ -360,6 +551,8 @@ fun ViewerScreenContent(
             ) {
                 DocumentInfoSheet(
                     doc = doc,
+                    typeLabel = typeLabel,
+                    fileSizeBytes = fileSizeBytes,
                     sourceLabel = sourceLabel,
                     onDismiss = { showInfoSheet = false },
                 )
@@ -393,27 +586,56 @@ fun ViewerScreenContent(
     }
 
     if (showActionSheet) {
-        AppleActionSheet(
-            title = doc.title,
-            actions =
-                listOf(
+        val actions =
+            buildList {
+                add(
                     AppleSheetAction("Share Document", onClick = {
                         showActionSheet = false
                         onShare()
                     }),
+                )
+                add(
+                    AppleSheetAction("Save to Downloads", onClick = {
+                        showActionSheet = false
+                        onExport()
+                    }),
+                )
+                if (kind == DocumentKind.Image) {
+                    add(
+                        AppleSheetAction("Crop & Enhance", onClick = {
+                            showActionSheet = false
+                            onCrop()
+                        }),
+                    )
+                }
+                add(
                     AppleSheetAction("Edit Details", onClick = {
                         showActionSheet = false
                         showEditSheet = true
                     }),
+                )
+                add(
+                    AppleSheetAction("Open With...", onClick = {
+                        showActionSheet = false
+                        onOpenExternally()
+                    }),
+                )
+                add(
                     AppleSheetAction("Document Info", onClick = {
                         showActionSheet = false
                         showInfoSheet = true
                     }),
+                )
+                add(
                     AppleSheetAction("Delete Document", isDestructive = true, onClick = {
                         showActionSheet = false
                         showDeleteDialog = true
                     }),
-                ),
+                )
+            }
+        AppleActionSheet(
+            title = doc.title,
+            actions = actions,
             onDismissRequest = { showActionSheet = false },
         )
     }
@@ -444,13 +666,15 @@ fun ViewerScreenContent(
 }
 
 private fun tweenOrZero(reduceMotion: Boolean) =
-    androidx.compose.animation.core.tween<Float>(
+    tween<Float>(
         durationMillis = if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180,
     )
 
 @Composable
 private fun DocumentInfoSheet(
     doc: DocItem,
+    typeLabel: String,
+    fileSizeBytes: Long,
     sourceLabel: String,
     onDismiss: () -> Unit,
 ) {
@@ -476,6 +700,12 @@ private fun DocumentInfoSheet(
                 InfoRow("Title", doc.title)
                 AppleHairlineDivider(startIndent = 16.dp)
                 InfoRow("Category", doc.category)
+                AppleHairlineDivider(startIndent = 16.dp)
+                InfoRow("Format", typeLabel)
+                if (fileSizeBytes > 0L) {
+                    AppleHairlineDivider(startIndent = 16.dp)
+                    InfoRow("Size", DocumentFormatResolver.formatFileSize(fileSizeBytes))
+                }
                 AppleHairlineDivider(startIndent = 16.dp)
                 InfoRow("Source", sourceLabel)
                 AppleHairlineDivider(startIndent = 16.dp)
