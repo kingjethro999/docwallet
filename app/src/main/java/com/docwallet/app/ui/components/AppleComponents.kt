@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
@@ -15,12 +17,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +54,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -52,8 +62,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,11 +77,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -93,6 +111,7 @@ import com.docwallet.app.ui.theme.AppleMotion
 import com.docwallet.app.ui.theme.AppleRadii
 import com.docwallet.app.ui.theme.AppleSpacing
 import com.docwallet.app.ui.theme.AppleTheme
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -1063,46 +1082,123 @@ fun AppleSheetContainer(
     leadingContent: @Composable RowScope.() -> Unit,
     trailingContent: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
+    onDismiss: () -> Unit = {},
+    dismissEnabled: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     AppleElevatedSurface {
         val colors = AppleTheme.colors
+        val reduceMotion = AppleTheme.reduceMotion
+        val scope = rememberCoroutineScope()
+        val offsetY = remember { Animatable(0f) }
+        var sheetHeightPx by remember { mutableFloatStateOf(1f) }
+        val velocityTracker = remember { VelocityTracker() }
+
         Column(
             modifier =
                 modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .wrapContentHeight()
+                    .onSizeChanged { sheetHeightPx = it.height.toFloat().coerceAtLeast(1f) }
+                    .graphicsLayer { translationY = offsetY.value }
                     .clip(AppleRadii.sheetTop)
-                    .background(colors.systemGroupedBackground),
+                    .background(colors.systemGroupedBackground)
+                    .then(
+                        if (reduceMotion) {
+                            Modifier
+                        } else {
+                            Modifier.animateContentSize(animationSpec = AppleMotion.sheetSpring())
+                        },
+                    ),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 4.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(width = AppleSpacing.grabberWidth, height = AppleSpacing.grabberHeight)
-                            .clip(AppleRadii.pill)
-                            .background(colors.systemGray3),
-                )
-            }
-            AppleNavigationBar(
-                title = title,
-                scrolled = false,
-                transparentWhenTop = true,
-                applyStatusBarPadding = false,
-                leadingContent = leadingContent,
-                trailingContent = trailingContent,
-            )
-            AppleHairlineDivider()
             Column(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .pointerInput(dismissEnabled) {
+                            detectVerticalDragGestures(
+                                onDragStart = { velocityTracker.resetTracking() },
+                                onVerticalDrag = { change, dragAmount ->
+                                    if (!dismissEnabled) return@detectVerticalDragGestures
+                                    change.consume()
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
+                                    val candidate = offsetY.value + dragAmount
+                                    val next =
+                                        if (candidate >= 0f) {
+                                            candidate
+                                        } else {
+                                            (candidate * 0.18f).coerceAtLeast(-24f)
+                                        }
+                                    scope.launch { offsetY.snapTo(next) }
+                                },
+                                onDragEnd = {
+                                    if (!dismissEnabled) {
+                                        scope.launch { offsetY.animateTo(0f, AppleMotion.sheetSpring()) }
+                                        return@detectVerticalDragGestures
+                                    }
+                                    val cur = offsetY.value
+                                    val vy = velocityTracker.calculateVelocity().y
+                                    val projected = cur + (vy / 1000f) * 0.992f / (1f - 0.992f)
+                                    val shouldDismiss =
+                                        cur > sheetHeightPx * 0.28f ||
+                                            (vy > 900f && cur > 24f) ||
+                                            projected > sheetHeightPx * 0.45f
+                                    if (shouldDismiss) {
+                                        scope.launch {
+                                            if (reduceMotion) {
+                                                offsetY.snapTo(sheetHeightPx)
+                                            } else {
+                                                offsetY.animateTo(
+                                                    targetValue = sheetHeightPx,
+                                                    animationSpec = AppleMotion.standardSpring(),
+                                                    initialVelocity = vy.coerceAtLeast(0f),
+                                                )
+                                            }
+                                            onDismiss()
+                                        }
+                                    } else {
+                                        scope.launch {
+                                            offsetY.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = AppleMotion.sheetSpring(),
+                                            )
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    scope.launch { offsetY.animateTo(0f, AppleMotion.sheetSpring()) }
+                                },
+                            )
+                        },
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp, bottom = 4.dp)
+                            .semantics { contentDescription = "Drag down to dismiss" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(width = AppleSpacing.grabberWidth, height = AppleSpacing.grabberHeight)
+                                .clip(AppleRadii.pill)
+                                .background(colors.systemGray3),
+                    )
+                }
+                AppleNavigationBar(
+                    title = title,
+                    scrolled = false,
+                    transparentWhenTop = true,
+                    applyStatusBarPadding = false,
+                    leadingContent = leadingContent,
+                    trailingContent = trailingContent,
+                )
+            }
+            AppleHairlineDivider()
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 content = content,
             )
         }
@@ -1279,6 +1375,189 @@ fun DocThumbnail(
                 tint = categoryColor(doc.category),
                 modifier = Modifier.size(22.dp),
             )
+        }
+    }
+}
+
+data class AppleFabAction(
+    val label: String,
+    @DrawableRes val icon: Int,
+    val onClick: () -> Unit,
+)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AppleExpandingFab(
+    expanded: Boolean,
+    menuOpen: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "New",
+) {
+    val colors = AppleTheme.colors
+    val typography = AppleTheme.typography
+    val reduceMotion = AppleTheme.reduceMotion
+    val haptics = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.95f else 1f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 90),
+        label = "fabScale",
+    )
+    val iconRotation by animateFloatAsState(
+        targetValue = if (menuOpen) 45f else 0f,
+        animationSpec = if (reduceMotion) tween(0) else AppleMotion.standardSpring(),
+        label = "fabIconRotation",
+    )
+    val showLabel = expanded && !menuOpen
+
+    Row(
+        modifier =
+            modifier
+                .height(56.dp)
+                .widthIn(min = 56.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }.shadow(elevation = 8.dp, shape = AppleRadii.pill, clip = false)
+                .clip(AppleRadii.pill)
+                .background(colors.accentFill)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    },
+                ).semantics {
+                    contentDescription = if (menuOpen) "Close quick actions" else "New document"
+                }.padding(horizontal = 17.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            painter = painterResource(AppleSymbols.Plus),
+            contentDescription = null,
+            tint = colors.onAccent,
+            modifier =
+                Modifier
+                    .size(22.dp)
+                    .graphicsLayer { rotationZ = iconRotation },
+        )
+        AnimatedVisibility(
+            visible = showLabel,
+            enter =
+                if (reduceMotion) {
+                    fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    expandHorizontally(AppleMotion.standardSpring()) + fadeIn(tween(150))
+                },
+            exit =
+                if (reduceMotion) {
+                    fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    shrinkHorizontally(AppleMotion.standardSpring()) + fadeOut(tween(100))
+                },
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = typography.headline,
+                    color = colors.onAccent,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(2.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun AppleFabActionMenu(
+    visible: Boolean,
+    actions: List<AppleFabAction>,
+    modifier: Modifier = Modifier,
+) {
+    val reduceMotion = AppleTheme.reduceMotion
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter =
+            if (reduceMotion) {
+                fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+            } else {
+                fadeIn(tween(140)) +
+                    slideInVertically(AppleMotion.sheetSpring()) { it / 3 } +
+                    scaleIn(
+                        animationSpec = AppleMotion.sheetSpring(),
+                        initialScale = 0.88f,
+                        transformOrigin = TransformOrigin(1f, 1f),
+                    )
+            },
+        exit =
+            if (reduceMotion) {
+                fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+            } else {
+                fadeOut(tween(110)) +
+                    slideOutVertically(AppleMotion.standardSpring()) { it / 4 } +
+                    scaleOut(
+                        animationSpec = AppleMotion.standardSpring(),
+                        targetScale = 0.90f,
+                        transformOrigin = TransformOrigin(1f, 1f),
+                    )
+            },
+    ) {
+        AppleElevatedSurface {
+            val colors = AppleTheme.colors
+            val typography = AppleTheme.typography
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                actions.forEach { action ->
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pressed by interactionSource.collectIsPressedAsState()
+                    Row(
+                        modifier =
+                            Modifier
+                                .heightIn(min = 48.dp)
+                                .shadow(elevation = 6.dp, shape = AppleRadii.pill, clip = false)
+                                .clip(AppleRadii.pill)
+                                .background(colors.secondarySystemGroupedBackground)
+                                .border(
+                                    width = AppleSpacing.hairline,
+                                    color = colors.separator,
+                                    shape = AppleRadii.pill,
+                                ).clickable(
+                                    interactionSource = interactionSource,
+                                    indication = null,
+                                    role = Role.Button,
+                                    onClick = action.onClick,
+                                ).alpha(if (pressed) 0.65f else 1f)
+                                .padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppleCategoryBadge(
+                            category = action.label,
+                            size = 30.dp,
+                            prominent = true,
+                            iconOverride = action.icon,
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = action.label,
+                            style = typography.headline,
+                            color = colors.label,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
         }
     }
 }

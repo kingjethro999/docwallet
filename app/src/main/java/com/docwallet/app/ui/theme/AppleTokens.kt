@@ -292,7 +292,7 @@ object AppleRadii {
     val categoryBadge = RoundedCornerShape(7.dp)
     val alert = RoundedCornerShape(14.dp)
     val actionSheet = RoundedCornerShape(14.dp)
-    val sheetTop = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val sheetTop = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
     val pill = RoundedCornerShape(50)
 }
 
