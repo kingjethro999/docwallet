@@ -1,7 +1,6 @@
 package com.instantdocs.app
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -9,28 +8,16 @@ import android.os.ParcelFileDescriptor
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.instantdocs.app.scanner.decodeOrientedBitmap
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
 import kotlin.coroutines.resume
 
-/** Downsampled decode so previews stay fast and never blow memory, even on mid-range phones. */
+/** Downsampled EXIF-aware decode so previews stay upright, fast, and memory-safe. */
 fun decodeSampled(
     file: File,
     maxDim: Int = 1600,
-): Bitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.absolutePath, bounds)
-    var sample = 1
-    var w = bounds.outWidth
-    var h = bounds.outHeight
-    while (w / 2 >= maxDim && h / 2 >= maxDim && sample < 16) {
-        w /= 2
-        h /= 2
-        sample *= 2
-    }
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-    return BitmapFactory.decodeFile(file.absolutePath, opts)
-}
+): Bitmap? = decodeOrientedBitmap(file, maxDim)
 
 /** Renders the first page of a PDF to a bitmap (for preview, thumbnail and OCR). */
 fun renderPdfFirstPage(
