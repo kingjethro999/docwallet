@@ -63,7 +63,7 @@ import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
 import com.instantdocs.app.PermissionStatus
-import com.instantdocs.app.ocrText
+import com.instantdocs.app.ocrBitmapWithBoxes
 import com.instantdocs.app.preview.DocumentFormatResolver
 import com.instantdocs.app.preview.DocumentKind
 import com.instantdocs.app.preview.DocxParser
@@ -166,20 +166,30 @@ fun AddDocumentSheet(
 
         scope.launch {
             ocrReading = true
-            val extracted =
+            val (extracted, ocrConfidence) =
                 withContext(Dispatchers.IO) {
                     when (kind) {
                         DocumentKind.Image -> {
                             val bmp = previewBitmap(file, isPdf = false, maxDim = 1600)
-                            if (bmp != null) ocrText(bmp) else ""
+                            if (bmp != null) {
+                                val res = ocrBitmapWithBoxes(bmp)
+                                res.text to res.confidence
+                            } else {
+                                "" to 0f
+                            }
                         }
                         DocumentKind.Pdf -> {
                             val bmp = previewBitmap(file, isPdf = true, maxDim = 1600)
-                            if (bmp != null) ocrText(bmp) else ""
+                            if (bmp != null) {
+                                val res = ocrBitmapWithBoxes(bmp)
+                                res.text to res.confidence
+                            } else {
+                                "" to 0f
+                            }
                         }
-                        DocumentKind.Docx -> DocxParser.extractPlainText(file, maxChars = 8000)
-                        DocumentKind.PlainText -> PlainTextReader.extractPreviewText(file, maxChars = 8000)
-                        DocumentKind.Unsupported -> ""
+                        DocumentKind.Docx -> DocxParser.extractPlainText(file, maxChars = 8000) to 1f
+                        DocumentKind.PlainText -> PlainTextReader.extractPreviewText(file, maxChars = 8000) to 1f
+                        DocumentKind.Unsupported -> "" to 0f
                     }
                 }
             ocrTextState = extracted
@@ -188,24 +198,31 @@ fun AddDocumentSheet(
                     DocumentKind.Docx, DocumentKind.PlainText -> "Text extracted offline"
                     else -> "Text indexed offline"
                 }
-            if (extracted.isNotBlank()) {
-                val fallback =
-                    cleanBaseTitle.ifBlank {
-                        if (source == "scan") "Scanned document" else "Uploaded document"
-                    }
-                if (title.isBlank()) {
-                    title = if (cleanBaseTitle.length >= 3) cleanBaseTitle else suggestTitle(extracted, fallback)
+            val fallback =
+                cleanBaseTitle.ifBlank {
+                    if (source == "scan") "Scanned Document" else "Uploaded Document"
                 }
-                category = Categories.classify("$cleanBaseTitle\n$extracted")
+            if (extracted.isNotBlank()) {
+                val detectedCategory = Categories.classify("$cleanBaseTitle\n$extracted")
+                category = detectedCategory
+                if (title.isBlank()) {
+                    title =
+                        if (cleanBaseTitle.length >= 3) {
+                            cleanBaseTitle
+                        } else {
+                            suggestTitle(
+                                ocr = extracted,
+                                fallback = fallback,
+                                category = detectedCategory,
+                                confidence = ocrConfidence,
+                            )
+                        }
+                }
             } else if (title.isBlank()) {
-                val fallback =
-                    cleanBaseTitle.ifBlank {
-                        if (source == "scan") "Scanned document" else "Uploaded document"
-                    }
-                title = fallback
                 if (cleanBaseTitle.isNotBlank()) {
                     category = Categories.classify(cleanBaseTitle)
                 }
+                title = fallback
             }
             ocrReading = false
         }

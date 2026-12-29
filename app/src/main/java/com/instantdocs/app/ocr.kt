@@ -13,6 +13,7 @@ import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.instantdocs.app.scanner.decodeOrientedBitmap
+import com.instantdocs.app.search.OcrHeuristics
 import com.instantdocs.app.search.OcrWordBox
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
@@ -72,9 +73,9 @@ suspend fun ocrText(bitmap: Bitmap): String = ocrBitmapWithBoxes(bitmap).text
 
 /**
  * Multi-pass on-device OCR via bundled ML Kit returning sorted text, normalized
- * word bounding boxes [0f..1f], and average confidence. Retries stylized or
- * dark-background images with contrast-boosted grayscale/inversion when pass 1
- * returns sparse text or low confidence.
+ * word bounding boxes [0f..1f] in upright 0-degree image space, and average
+ * confidence. Checks 0 degrees first and falls back to 90/270/180 degrees for
+ * sideways captures, plus an inverted-contrast pass for dark stylized graphics.
  */
 suspend fun ocrBitmapWithBoxes(bitmap: Bitmap): OcrPageResult {
     val prepared =
@@ -88,42 +89,66 @@ suspend fun ocrBitmapWithBoxes(bitmap: Bitmap): OcrPageResult {
     val recyclePrepared = prepared !== bitmap
 
     return try {
-        val pass1 = runSingleOcrPass(prepared)
-        if (pass1.text.length >= 24 && pass1.confidence >= 0.65f) {
-            return pass1
+        val pass0 = runSingleOcrPass(prepared, rotationDegrees = 0)
+        if (OcrHeuristics.isStrongOrientationRead(pass0.text, pass0.confidence)) {
+            return pass0
+        }
+
+        var best = pass0
+        var bestScore = OcrHeuristics.readabilityScore(pass0.text, pass0.confidence)
+
+        for (deg in intArrayOf(90, 270, 180)) {
+            val candidate = runSingleOcrPass(prepared, rotationDegrees = deg)
+            val score = OcrHeuristics.readabilityScore(candidate.text, candidate.confidence)
+            if (score > bestScore) {
+                best = candidate
+                bestScore = score
+            }
+            if (OcrHeuristics.isStrongOrientationRead(candidate.text, candidate.confidence)) {
+                return candidate
+            }
+        }
+
+        if (best.text.length >= 24 && best.confidence >= 0.65f) {
+            return best
         }
 
         // Retry with inverted + contrast-boosted grayscale for dark thumbnails or stylized banners.
         val inverted = createInvertedContrastBitmap(prepared)
         if (inverted != null) {
             try {
-                val pass2 = runSingleOcrPass(inverted)
-                if (pass2.text.length > pass1.text.length + 6) {
-                    return mergeOcrResults(pass2, pass1)
+                val invPass = runSingleOcrPass(inverted, rotationDegrees = 0)
+                val invScore = OcrHeuristics.readabilityScore(invPass.text, invPass.confidence)
+                if (invScore > bestScore && invPass.text.length > best.text.length + 4) {
+                    return mergeOcrResults(invPass, best)
                 }
-                if (pass1.text.isNotBlank() && pass2.text.isNotBlank()) {
-                    return mergeOcrResults(pass1, pass2)
+                if (best.text.isNotBlank() && invPass.text.isNotBlank() && invScore >= bestScore * 0.6f) {
+                    return mergeOcrResults(best, invPass)
                 }
             } finally {
                 inverted.recycle()
             }
         }
-        pass1
+        best
     } finally {
         if (recyclePrepared) prepared.recycle()
     }
 }
 
-private suspend fun runSingleOcrPass(bitmap: Bitmap): OcrPageResult =
+private suspend fun runSingleOcrPass(
+    bitmap: Bitmap,
+    rotationDegrees: Int = 0,
+): OcrPageResult =
     suspendCancellableCoroutine { cont ->
         val client = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-        val w = bitmap.width.coerceAtLeast(1).toFloat()
-        val h = bitmap.height.coerceAtLeast(1).toFloat()
+        val isQuarterTurn = (rotationDegrees % 180) != 0
+        val w = (if (isQuarterTurn) bitmap.height else bitmap.width).coerceAtLeast(1).toFloat()
+        val h = (if (isQuarterTurn) bitmap.width else bitmap.height).coerceAtLeast(1).toFloat()
         client
-            .process(InputImage.fromBitmap(bitmap, 0))
+            .process(InputImage.fromBitmap(bitmap, rotationDegrees))
             .addOnSuccessListener { result ->
                 client.close()
-                if (cont.isActive) cont.resume(parseMlKitResult(result, w, h))
+                if (cont.isActive) cont.resume(parseMlKitResult(result, w, h, rotationDegrees))
             }.addOnFailureListener {
                 client.close()
                 if (cont.isActive) cont.resume(OcrPageResult("", emptyList(), 0f))
@@ -135,6 +160,7 @@ private fun parseMlKitResult(
     result: Text,
     imgW: Float,
     imgH: Float,
+    rotationDegrees: Int = 0,
 ): OcrPageResult {
     val lines =
         result.textBlocks
@@ -160,15 +186,15 @@ private fun parseMlKitResult(
         for (el in line.elements) {
             val rect = el.boundingBox
             if (rect != null && el.text.isNotBlank()) {
-                boxes.add(
+                val rawBox =
                     OcrWordBox(
                         text = el.text,
                         left = (rect.left / imgW).coerceIn(0f, 1f),
                         top = (rect.top / imgH).coerceIn(0f, 1f),
                         right = (rect.right / imgW).coerceIn(0f, 1f),
                         bottom = (rect.bottom / imgH).coerceIn(0f, 1f),
-                    ),
-                )
+                    )
+                boxes.add(OcrHeuristics.unrotateBox(rawBox, rotationDegrees))
             }
             val c = el.confidence
             if (c > 0f) {
@@ -245,16 +271,10 @@ private fun createInvertedContrastBitmap(source: Bitmap): Bitmap? =
         null
     }
 
-/** A sensible first title from OCR: the first substantial line, trimmed. */
+/** A clean, language-safe title from OCR output, falling back to category or filename. */
 fun suggestTitle(
     ocr: String,
     fallback: String,
-): String {
-    val line =
-        ocr
-            .lines()
-            .map { it.trim() }
-            .firstOrNull { it.length >= 4 }
-            ?.take(60)
-    return line?.takeIf { it.isNotBlank() } ?: fallback
-}
+    category: String = "Other",
+    confidence: Float = 0.75f,
+): String = OcrHeuristics.suggestTitle(ocr = ocr, fallback = fallback, category = category, confidence = confidence)
