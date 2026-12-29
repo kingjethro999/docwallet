@@ -93,10 +93,12 @@ All app sources live under `app/src/main/java/com/docwallet/app/`:
 - `ui/components/AppleComponents.kt`: reusable HIG controls (navigation bar
   with zero-overlap layout, search bar, segmented control, inset grouped
   sections, list rows, buttons, radial activity indicator, alert dialog, action
-  sheet, modal sheet container, content-unavailable state, category badges,
-  inline banners, document thumbnail).
+  sheet, pull-down compact modal sheet container, expanding FAB and quick-action
+  menu, content-unavailable state, category badges, inline banners, document
+  thumbnail).
 - `ui/screens/HomeScreen.kt`: collapsing large title library, search, category
-  filter, and inset grouped list.
+  filter, inset grouped list, and expanding bottom-right `+ New` FAB with
+  long-press Scan and Upload quick actions.
 - `ui/screens/AddDocumentSheet.kt`: modal sheet for camera scan or file import,
   offline OCR status, title field, and category picker.
 - `ui/screens/ViewerScreen.kt`: Quick Look-style viewer with pinch and

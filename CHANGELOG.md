@@ -26,6 +26,14 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Added
 
+- Expanding bottom-right `+ New` floating action button that shrinks to `+` on
+  scroll or screen touch, opens the Add Document sheet on tap, and opens a
+  blurred Scan and Upload quick-action menu on long press.
+- Interactive 1:1 pull-down-to-dismiss gesture with momentum projection on
+  compact, bottom-anchored modal sheets (`AddDocumentSheet`, `DocumentInfoSheet`,
+  and `EditDetailsSheet`) with blurred backgrounds and tap-outside dismissal.
+- Official Iconsax `scanner` and `document-upload` vector drawables
+  (`ic_ax_scanner.xml`, `ic_ax_upload.xml`).
 - Gradle wrapper (`gradlew`, `gradlew.bat`, Gradle 8.14.8).
 - `ktlint-gradle` (`14.2.0`) formatting checks and Android Lint with
   `abortOnError = true`.

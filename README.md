@@ -13,7 +13,9 @@ and Dark Mode, using a monochrome palette with one orange accent taken from
 ## What it does
 
 - Scans physical documents with the camera or imports images and PDFs from a
-  modal sheet, showing OCR progress offline.
+  bottom-anchored modal sheet (pull down to dismiss, blurred background) or
+  directly from the expanding bottom-right `+ New` button (shrinks to `+` on
+  scroll or touch, long press opens Scan and Upload quick actions).
 - Extracts text on the device and suggests a title and category (`Identity`,
   `School`, `Receipt`, or `Other`).
 - Searches by plain wording with stop-word removal, synonyms, typo tolerance,
