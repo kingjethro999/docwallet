@@ -1117,15 +1117,7 @@ fun AppleContentUnavailable(
 }
 
 @Composable
-fun categoryColor(category: String): Color {
-    val colors = AppleTheme.colors
-    return when (category) {
-        "Identity" -> colors.systemBlue
-        "School" -> colors.systemIndigo
-        "Receipt" -> colors.systemGreen
-        else -> colors.systemGray
-    }
-}
+fun categoryColor(category: String): Color = AppleTheme.colors.accent
 
 @DrawableRes
 fun categorySymbol(category: String): Int =
@@ -1141,21 +1133,24 @@ fun AppleCategoryBadge(
     category: String,
     modifier: Modifier = Modifier,
     size: Dp = 30.dp,
-    tintOverride: Color? = null,
+    prominent: Boolean = false,
     @DrawableRes iconOverride: Int? = null,
 ) {
+    val colors = AppleTheme.colors
+    val containerColor = if (prominent) colors.accentFill else colors.accentSoft
+    val iconColor = if (prominent) colors.onAccent else colors.accent
     Box(
         modifier =
             modifier
                 .size(size)
                 .clip(AppleRadii.categoryBadge)
-                .background(tintOverride ?: categoryColor(category)),
+                .background(containerColor),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(iconOverride ?: categorySymbol(category)),
             contentDescription = null,
-            tint = Color.White,
+            tint = iconColor,
             modifier = Modifier.size(size * 0.6f),
         )
     }

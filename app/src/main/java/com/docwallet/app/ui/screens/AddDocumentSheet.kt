@@ -311,7 +311,7 @@ fun AddDocumentSheetContent(
                             AppleCategoryBadge(
                                 category = "Scan",
                                 size = 34.dp,
-                                tintOverride = colors.accentFill,
+                                prominent = true,
                                 iconOverride = AppleSymbols.Camera,
                             )
                         },
@@ -339,7 +339,7 @@ fun AddDocumentSheetContent(
                             AppleCategoryBadge(
                                 category = "Upload",
                                 size = 34.dp,
-                                tintOverride = colors.systemBlue,
+                                prominent = true,
                                 iconOverride = AppleSymbols.PhotoOnRectangle,
                             )
                         },
@@ -445,7 +445,7 @@ fun AddDocumentSheetContent(
                     AppleInlineBanner(
                         text = "Text indexed offline",
                         icon = AppleSymbols.TextViewfinder,
-                        tint = colors.systemGreen,
+                        tint = colors.accent,
                         modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
                     )
                     Spacer(Modifier.height(16.dp))
