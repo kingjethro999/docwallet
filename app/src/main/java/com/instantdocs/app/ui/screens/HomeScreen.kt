@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -285,7 +286,7 @@ fun HomeScreenContent(
                 .background(colors.systemGroupedBackground)
                 .onGloballyPositioned { rootOriginInWindow = it.positionInWindow() },
     ) {
-        Column(
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -302,92 +303,105 @@ fun HomeScreenContent(
                         }
                     },
         ) {
-            AppleNavigationBar(
-                title = "Documents",
-                scrolled = scrolled,
-                titleVisible = scrolled,
-                trailingContent = {
-                    AppleNavIconButton(
-                        icon = AppleSymbols.Settings,
-                        contentDescription = "Settings",
-                        onClick = onOpenSettings,
-                        modifier =
-                            Modifier.onGloballyPositioned { coords ->
-                                val topLeft = coords.positionInWindow() - rootOriginInWindow
-                                targetBounds[TourTarget.SettingsButton] =
-                                    Rect(
-                                        topLeft,
-                                        Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
-                                    )
-                            },
-                    )
-                },
-            )
-
             LazyColumn(
                 state = listState,
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
+                        .fillMaxSize()
+                        .statusBarsPadding()
                         .navigationBarsPadding(),
                 contentPadding = PaddingValues(bottom = 104.dp),
             ) {
                 item(key = "header") {
                     Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = AppleSpacing.screenMargin),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = "Documents",
-                            style = typography.largeTitle,
-                            color = colors.label,
+                        // Large Title + Settings icon share one horizontal row and vertical center line.
+                        // 48dp touch target around 24dp glyph leaves 12dp inner inset; 4dp end padding
+                        // aligns the icon glyph optically flush with the 16dp content margin.
+                        Row(
                             modifier =
                                 Modifier
-                                    .padding(top = 0.dp, bottom = 10.dp)
-                                    .alpha(largeTitleAlpha)
-                                    .semantics { heading() },
-                        )
-
-                        if (docs.isNotEmpty() || tourActive) {
-                            AppleSearchBar(
-                                query = query,
-                                onQueryChange = onQueryChange,
-                                placeholder = "Search documents",
-                                modifier =
-                                    Modifier.onGloballyPositioned { coords ->
-                                        val topLeft = coords.positionInWindow() - rootOriginInWindow
-                                        targetBounds[TourTarget.SearchBar] =
-                                            Rect(
-                                                topLeft,
-                                                Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
-                                            )
-                                    },
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            val selectedIndex = FILTER_OPTIONS.indexOf(selectedCategory).coerceAtLeast(0)
-                            Box(
+                                    .fillMaxWidth()
+                                    .padding(start = AppleSpacing.screenMargin, end = 4.dp, top = 8.dp, bottom = 6.dp)
+                                    .alpha(largeTitleAlpha),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Documents",
+                                style = typography.largeTitle,
+                                color = colors.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .onGloballyPositioned { coords ->
+                                        .weight(1f)
+                                        .semantics { heading() },
+                            )
+                            AppleNavIconButton(
+                                icon = AppleSymbols.Settings,
+                                contentDescription = "Settings",
+                                onClick = onOpenSettings,
+                                iconSize = 24.dp,
+                                touchSize = 48.dp,
+                                modifier =
+                                    Modifier.onGloballyPositioned { coords ->
+                                        if (!scrolled) {
                                             val topLeft = coords.positionInWindow() - rootOriginInWindow
-                                            targetBounds[TourTarget.CategoryFilter] =
+                                            targetBounds[TourTarget.SettingsButton] =
+                                                Rect(
+                                                    topLeft,
+                                                    Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                                )
+                                        }
+                                    },
+                            )
+                        }
+
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = AppleSpacing.screenMargin),
+                        ) {
+                            if (docs.isNotEmpty() || tourActive) {
+                                AppleSearchBar(
+                                    query = query,
+                                    onQueryChange = onQueryChange,
+                                    placeholder = "Search documents",
+                                    modifier =
+                                        Modifier.onGloballyPositioned { coords ->
+                                            val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                            targetBounds[TourTarget.SearchBar] =
                                                 Rect(
                                                     topLeft,
                                                     Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
                                                 )
                                         },
-                            ) {
-                                CategoryFilterBar(
-                                    options = FILTER_OPTIONS,
-                                    selectedIndex = selectedIndex,
-                                    onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
                                 )
+                                Spacer(Modifier.height(12.dp))
+                                val selectedIndex = FILTER_OPTIONS.indexOf(selectedCategory).coerceAtLeast(0)
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .onGloballyPositioned { coords ->
+                                                val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                                targetBounds[TourTarget.CategoryFilter] =
+                                                    Rect(
+                                                        topLeft,
+                                                        Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                                    )
+                                            },
+                                ) {
+                                    CategoryFilterBar(
+                                        options = FILTER_OPTIONS,
+                                        selectedIndex = selectedIndex,
+                                        onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
+                                    )
+                                }
+                                Spacer(Modifier.height(AppleSpacing.sectionGap))
                             }
-                            Spacer(Modifier.height(AppleSpacing.sectionGap))
                         }
                     }
                 }
@@ -506,6 +520,41 @@ fun HomeScreenContent(
                         }
                     }
                 }
+            }
+
+            // Pinned translucent inline bar fades in when scrolling past the Large Title.
+            AnimatedVisibility(
+                visible = scrolled,
+                enter = fadeIn(tween(if (reduceMotion) 0 else 160)),
+                exit = fadeOut(tween(if (reduceMotion) 0 else 140)),
+                modifier = Modifier.align(Alignment.TopCenter),
+            ) {
+                AppleNavigationBar(
+                    title = "Documents",
+                    scrolled = true,
+                    titleVisible = true,
+                    transparentWhenTop = false,
+                    trailingContent = {
+                        AppleNavIconButton(
+                            icon = AppleSymbols.Settings,
+                            contentDescription = "Settings",
+                            onClick = onOpenSettings,
+                            iconSize = 24.dp,
+                            touchSize = 48.dp,
+                            modifier =
+                                Modifier.onGloballyPositioned { coords ->
+                                    if (scrolled) {
+                                        val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                        targetBounds[TourTarget.SettingsButton] =
+                                            Rect(
+                                                topLeft,
+                                                Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                            )
+                                    }
+                                },
+                        )
+                    },
+                )
             }
         }
 

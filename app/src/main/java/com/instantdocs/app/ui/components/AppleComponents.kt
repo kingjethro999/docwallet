@@ -291,8 +291,8 @@ fun AppleNavigationBar(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(barHeight)
-                    .padding(horizontal = 6.dp),
+                    .heightIn(min = barHeight)
+                    .padding(start = 6.dp, end = 4.dp),
             content = {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -453,6 +453,8 @@ fun AppleNavIconButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     tint: Color = AppleTheme.colors.accent,
+    iconSize: Dp = 22.dp,
+    touchSize: Dp = AppleSpacing.minTouchTarget,
 ) {
     val colors = AppleTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
@@ -465,7 +467,7 @@ fun AppleNavIconButton(
     Box(
         modifier =
             modifier
-                .size(AppleSpacing.minTouchTarget)
+                .size(touchSize)
                 .clip(AppleRadii.pill)
                 .background(if (hovered && enabled && !active) colors.quaternarySystemFill else Color.Transparent)
                 .hoverable(interactionSource)
@@ -484,7 +486,7 @@ fun AppleNavIconButton(
             painter = painterResource(icon),
             contentDescription = null,
             tint = if (enabled) tint else colors.tertiaryLabel,
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(iconSize),
         )
     }
 }

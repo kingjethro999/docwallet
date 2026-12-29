@@ -801,3 +801,57 @@ fun ViewerUnsupportedLightPreview() {
         )
     }
 }
+
+@Preview(name = "Header Small 320dp Light", widthDp = 320, heightDp = 640, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun HeaderSmallLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+        )
+    }
+}
+
+@Preview(name = "Header Large 412dp Dark", widthDp = 412, heightDp = 915, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun HeaderLargeDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+        )
+    }
+}
+
+@Preview(
+    name = "Header FontScale 1.5x Dark",
+    widthDp = 360,
+    heightDp = 780,
+    fontScale = 1.5f,
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
+)
+@Composable
+fun HeaderFontScaleDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+        )
+    }
+}
