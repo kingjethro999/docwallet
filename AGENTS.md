@@ -83,8 +83,23 @@ All app sources live under `app/src/main/java/com/instantdocs/app/`:
   index.
 - `search.kt`: `SearchEngine` on-device search with stop words, synonyms, fuzzy
   matching, OCR text lookup, date hints, and ready-to-show ranking.
-- `ocr.kt`: EXIF-aware bitmap decoding, PDF first-page rendering, bundled offline
-  ML Kit OCR, and title suggestion.
+- `ocr.kt`: EXIF-aware bitmap decoding, PDF first-page rendering, multi-pass
+  bundled offline ML Kit OCR with normalized word bounding boxes, and title
+  suggestion.
+- `search/SearchModels.kt`: pure Kotlin data models for word boxes, integer
+  minor-unit amounts, search hits, match kinds, and indexing progress.
+- `search/SearchNormalizer.kt`: deterministic offline NLP query normalizer,
+  currency/shorthand amount extractor, multi-signal document classifier,
+  synonyms, OCR-weighted edit distance, and contextual snippet builder.
+- `search/SearchIndexDb.kt`: SQLite FTS5 (`unicode61` + `trigram` +
+  `fts5vocab`) inverted index in WAL mode with integer minor-unit `amounts`,
+  user notes, and multi-signal document ranking.
+- `search/DocumentExtractor.kt`: multi-page PDF text-layer extractor (lazy
+  `PDFBox-Android`) with per-page OCR fallback, multi-pass image OCR, and
+  native DOCX/text extraction.
+- `search/DocumentIndexRuntime.kt`: `SearchRuntime` singleton storing
+  `search_index.db` in `context.noBackupFilesDir`, plus `DocumentIndexWorker`
+  (`WorkManager`) for prioritized indexing and crash-resumable backfill.
 - `scanner/ScanGeometry.kt`: pure Kotlin 4-point quad ordering, strict convexity
   validation, bowtie-proof drag clamping, output sizing, and fit-rect math.
 - `scanner/ExifBitmapLoader.kt`: `ExifInterface` orientation normalization and

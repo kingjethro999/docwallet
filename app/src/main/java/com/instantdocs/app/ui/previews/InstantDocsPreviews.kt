@@ -20,6 +20,8 @@ import com.instantdocs.app.OnboardingStep
 import com.instantdocs.app.preview.DocxBlock
 import com.instantdocs.app.preview.DocxTextRun
 import com.instantdocs.app.scanner.NormalizedQuad
+import com.instantdocs.app.search.SearchHit
+import com.instantdocs.app.search.SearchMatchKind
 import com.instantdocs.app.ui.components.AppleAlertAction
 import com.instantdocs.app.ui.components.AppleAlertDialog
 import com.instantdocs.app.ui.screens.AddDocumentSheetContent
@@ -852,6 +854,66 @@ fun HeaderFontScaleDarkPreview() {
             onCategoryChange = {},
             onAdd = {},
             onOpen = {},
+        )
+    }
+}
+
+@Preview(name = "Search Snippet Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun SearchSnippetLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "tuition 30k",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            searchHits =
+                listOf(
+                    SearchHit(
+                        docUid = "4",
+                        bestPageNo = 2,
+                        score = 720.0,
+                        snippet = "...application fee paid to Lincoln College for ₦30,000.00...",
+                        highlightRanges = listOf(45..53),
+                        titleHighlightRanges = listOf(0..6),
+                        matchedAmount = "₦30,000",
+                        matchKinds = setOf(SearchMatchKind.Exact, SearchMatchKind.Amount),
+                        matchBoxes = emptyList(),
+                    ),
+                ),
+        )
+    }
+}
+
+@Preview(name = "Search Snippet Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SearchSnippetDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "tuition 30k",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            searchHits =
+                listOf(
+                    SearchHit(
+                        docUid = "4",
+                        bestPageNo = 2,
+                        score = 720.0,
+                        snippet = "...application fee paid to Lincoln College for ₦30,000.00...",
+                        highlightRanges = listOf(45..53),
+                        titleHighlightRanges = listOf(0..6),
+                        matchedAmount = "₦30,000",
+                        matchKinds = setOf(SearchMatchKind.Exact, SearchMatchKind.Amount),
+                        matchBoxes = emptyList(),
+                    ),
+                ),
         )
     }
 }

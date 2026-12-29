@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,8 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -73,6 +78,9 @@ import com.instantdocs.app.preview.DocxParser
 import com.instantdocs.app.preview.DocxTextRun
 import com.instantdocs.app.preview.PdfPageCache
 import com.instantdocs.app.preview.PlainTextReader
+import com.instantdocs.app.scanner.computeFitRect
+import com.instantdocs.app.search.OcrWordBox
+import com.instantdocs.app.search.SearchNormalizer
 import com.instantdocs.app.ui.components.AppleActivityIndicator
 import com.instantdocs.app.ui.components.AppleContentUnavailable
 import com.instantdocs.app.ui.components.AppleHairlineDivider
@@ -89,7 +97,8 @@ import java.io.File
 
 /**
  * Local-file Image renderer backed by Coil 3 (no network artifact) with
- * pinch-to-zoom, double-tap zoom, and iOS-style rubber-band pan bounds.
+ * pinch-to-zoom, double-tap zoom, rubber-band pan bounds, and optional OCR
+ * match highlight boxes.
  */
 @Composable
 fun ImageDocumentRenderer(
@@ -97,18 +106,31 @@ fun ImageDocumentRenderer(
     contentDescription: String,
     onToggleChrome: () -> Unit,
     modifier: Modifier = Modifier,
+    highlightBoxes: List<OcrWordBox> = emptyList(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val reduceMotion = AppleTheme.reduceMotion
+    val accent = AppleTheme.colors.accent
 
     val scale = remember(file.absolutePath) { Animatable(1f) }
     val offsetX = remember(file.absolutePath) { Animatable(0f) }
     val offsetY = remember(file.absolutePath) { Animatable(0f) }
+    var imageDims by remember(file.absolutePath) { mutableStateOf<Pair<Int, Int>?>(null) }
 
     val imageRequest =
         remember(file.absolutePath, file.lastModified()) {
-            ImageRequest.Builder(context).data(file).build()
+            ImageRequest
+                .Builder(context)
+                .data(file)
+                .listener(
+                    onSuccess = { _, result ->
+                        val img = result.image
+                        if (img.width > 0 && img.height > 0) {
+                            imageDims = img.width to img.height
+                        }
+                    },
+                ).build()
         }
 
     Box(
@@ -168,10 +190,7 @@ fun ImageDocumentRenderer(
                 scale.animateTo(1f, AppleMotion.sheetSpring())
             }
         }
-        AsyncImage(
-            model = imageRequest,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
+        Box(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -181,6 +200,49 @@ fun ImageDocumentRenderer(
                         translationX = offsetX.value
                         translationY = offsetY.value
                     },
+        ) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+            val dims = imageDims
+            if (highlightBoxes.isNotEmpty() && dims != null) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val fit = computeFitRect(size.width, size.height, dims.first, dims.second)
+                    drawHighlightBoxes(highlightBoxes, fit.left, fit.top, fit.width, fit.height, accent)
+                }
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHighlightBoxes(
+    boxes: List<OcrWordBox>,
+    originX: Float,
+    originY: Float,
+    areaW: Float,
+    areaH: Float,
+    accent: Color,
+) {
+    for (b in boxes) {
+        val x = originX + b.left * areaW
+        val y = originY + b.top * areaH
+        val w = ((b.right - b.left) * areaW).coerceAtLeast(4f)
+        val h = ((b.bottom - b.top) * areaH).coerceAtLeast(4f)
+        drawRoundRect(
+            color = accent.copy(alpha = 0.24f),
+            topLeft = Offset(x, y),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+        drawRoundRect(
+            color = accent,
+            topLeft = Offset(x, y),
+            size = Size(w, h),
+            cornerRadius = CornerRadius(4f, 4f),
+            style = Stroke(width = 2.5f),
         )
     }
 }
@@ -197,8 +259,8 @@ private fun rubberBand(
 
 /**
  * Zero-wait native PDF renderer using PdfPageCache (PdfRenderer + LruCache + mutex).
- * Renders Page 1 immediately at exact viewport width, prefetches only currentPage +/- 1,
- * and shows a floating translucent Apple page counter pill that fades when idle.
+ * Renders Page 1 (or [initialPage]) immediately, prefetches currentPage +/- 1,
+ * draws optional search highlight boxes, and fades the page pill when idle.
  */
 @Composable
 fun PdfDocumentRenderer(
@@ -209,6 +271,8 @@ fun PdfDocumentRenderer(
     onScrolledChange: (Boolean) -> Unit,
     onToggleChrome: () -> Unit,
     modifier: Modifier = Modifier,
+    initialPage: Int = 1,
+    highlightBoxes: List<OcrWordBox> = emptyList(),
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
@@ -232,7 +296,8 @@ fun PdfDocumentRenderer(
         return
     }
 
-    val listState = rememberLazyListState()
+    val startIndex = (initialPage - 1).coerceIn(0, (pageCache.pageCount - 1).coerceAtLeast(0))
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = startIndex)
     val scrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12
@@ -349,6 +414,11 @@ fun PdfDocumentRenderer(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        if (pageIndex == startIndex && highlightBoxes.isNotEmpty()) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawHighlightBoxes(highlightBoxes, 0f, 0f, size.width, size.height, colors.accent)
+                            }
+                        }
                     } else {
                         AppleActivityIndicator(color = Color(0xFF8E8E93), size = 22.dp)
                     }
@@ -388,7 +458,7 @@ fun PdfDocumentRenderer(
 
 /**
  * 100% native streaming OOXML (.docx) renderer with zero WebView usage.
- * Appends parsed block batches progressively via Flow so initial text shows in < 50ms.
+ * Appends parsed block batches progressively via Flow so initial text shows fast.
  */
 @Composable
 fun DocxDocumentRenderer(
@@ -398,6 +468,7 @@ fun DocxDocumentRenderer(
     onScrolledChange: (Boolean) -> Unit,
     onOpenExternally: () -> Unit,
     modifier: Modifier = Modifier,
+    highlightQuery: String? = null,
 ) {
     val blocks = remember(file.absolutePath, file.lastModified()) { mutableStateListOf<DocxBlock>() }
     var loading by remember(file.absolutePath, file.lastModified()) { mutableStateOf(true) }
@@ -448,6 +519,7 @@ fun DocxDocumentRenderer(
                 topBarInsetPadding = topBarInsetPadding,
                 bottomBarInsetPadding = bottomBarInsetPadding,
                 onScrolledChange = onScrolledChange,
+                highlightQuery = highlightQuery,
                 modifier = modifier,
             )
         }
@@ -461,10 +533,18 @@ fun DocxBlocksView(
     topBarInsetPadding: Dp = 0.dp,
     bottomBarInsetPadding: Dp = 0.dp,
     onScrolledChange: (Boolean) -> Unit = {},
+    highlightQuery: String? = null,
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     val listState = rememberLazyListState()
+    val highlightTerms =
+        remember(highlightQuery) {
+            highlightQuery
+                ?.takeIf { it.isNotBlank() }
+                ?.let { SearchNormalizer.parseQuery(it).rawHighlightTerms }
+                .orEmpty()
+        }
     val scrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12
@@ -496,7 +576,7 @@ fun DocxBlocksView(
                                 else -> typography.headline
                             }
                         Text(
-                            text = buildStyledText(block.runs),
+                            text = buildStyledText(block.runs, highlightTerms, colors.accent, colors.accentSoft),
                             style = style,
                             color = colors.label,
                             modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
@@ -518,7 +598,13 @@ fun DocxBlocksView(
                                     modifier = Modifier.width(22.dp),
                                 )
                                 Text(
-                                    text = buildStyledText(block.runs),
+                                    text =
+                                        buildStyledText(
+                                            block.runs,
+                                            highlightTerms,
+                                            colors.accent,
+                                            colors.accentSoft,
+                                        ),
                                     style = typography.body,
                                     color = colors.label,
                                     modifier = Modifier.weight(1f),
@@ -526,14 +612,19 @@ fun DocxBlocksView(
                             }
                         } else {
                             Text(
-                                text = buildStyledText(block.runs),
+                                text = buildStyledText(block.runs, highlightTerms, colors.accent, colors.accentSoft),
                                 style = typography.body,
                                 color = colors.label,
                             )
                         }
                     }
                     is DocxBlock.TableBlock -> {
-                        DocxTableView(block = block)
+                        DocxTableView(
+                            block = block,
+                            highlightTerms = highlightTerms,
+                            highlightColor = colors.accent,
+                            highlightBg = colors.accentSoft,
+                        )
                     }
                     is DocxBlock.ImageBlock -> {
                         DocxEmbeddedImageView(block = block)
@@ -545,7 +636,12 @@ fun DocxBlocksView(
 }
 
 @Composable
-private fun DocxTableView(block: DocxBlock.TableBlock) {
+private fun DocxTableView(
+    block: DocxBlock.TableBlock,
+    highlightTerms: List<String>,
+    highlightColor: Color,
+    highlightBg: Color,
+) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     val maxCols = block.rows.maxOfOrNull { it.size } ?: 1
@@ -582,7 +678,7 @@ private fun DocxTableView(block: DocxBlock.TableBlock) {
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(
-                            text = buildStyledText(cellRuns),
+                            text = buildStyledText(cellRuns, highlightTerms, highlightColor, highlightBg),
                             style =
                                 if (rowIdx == 0) {
                                     typography.footnote.copy(fontWeight = FontWeight.SemiBold)
@@ -637,7 +733,12 @@ private fun DocxEmbeddedImageView(block: DocxBlock.ImageBlock) {
     }
 }
 
-private fun buildStyledText(runs: List<DocxTextRun>): AnnotatedString =
+private fun buildStyledText(
+    runs: List<DocxTextRun>,
+    highlightTerms: List<String> = emptyList(),
+    highlightColor: Color = Color.Unspecified,
+    highlightBg: Color = Color.Unspecified,
+): AnnotatedString =
     buildAnnotatedString {
         runs.forEach { run ->
             val start = length
@@ -656,9 +757,24 @@ private fun buildStyledText(runs: List<DocxTextRun>): AnnotatedString =
                 )
             }
         }
+        if (highlightTerms.isNotEmpty() && highlightColor != Color.Unspecified) {
+            val fullText = toString()
+            for (r in SearchNormalizer.findHighlightRanges(fullText, highlightTerms)) {
+                addStyle(
+                    style =
+                        SpanStyle(
+                            color = highlightColor,
+                            background = highlightBg,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    start = r.first,
+                    end = (r.last + 1).coerceAtMost(fullText.length),
+                )
+            }
+        }
     }
 
-/** Progressive plain-text & code renderer with Dynamic Type and monospace toggle. */
+/** Progressive plain-text & code renderer with Dynamic Type, monospace toggle, and search highlights. */
 @Composable
 fun PlainTextDocumentRenderer(
     file: File,
@@ -667,6 +783,7 @@ fun PlainTextDocumentRenderer(
     bottomBarInsetPadding: Dp,
     onScrolledChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    highlightQuery: String? = null,
 ) {
     val lines = remember(file.absolutePath, file.lastModified()) { mutableStateListOf<String>() }
     var loading by remember(file.absolutePath, file.lastModified()) { mutableStateOf(true) }
@@ -702,6 +819,7 @@ fun PlainTextDocumentRenderer(
             topBarInsetPadding = topBarInsetPadding,
             bottomBarInsetPadding = bottomBarInsetPadding,
             onScrolledChange = onScrolledChange,
+            highlightQuery = highlightQuery,
             modifier = modifier,
         )
     }
@@ -715,10 +833,18 @@ fun PlainTextLinesView(
     topBarInsetPadding: Dp = 0.dp,
     bottomBarInsetPadding: Dp = 0.dp,
     onScrolledChange: (Boolean) -> Unit = {},
+    highlightQuery: String? = null,
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     val listState = rememberLazyListState()
+    val highlightTerms =
+        remember(highlightQuery) {
+            highlightQuery
+                ?.takeIf { it.isNotBlank() }
+                ?.let { SearchNormalizer.parseQuery(it).rawHighlightTerms }
+                .orEmpty()
+        }
     val scrolled by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 12
@@ -747,8 +873,28 @@ fun PlainTextLinesView(
             verticalArrangement = Arrangement.spacedBy(if (monospace) 2.dp else 4.dp),
         ) {
             itemsIndexed(lines, key = { idx, _ -> idx }) { _, line ->
+                val textContent = line.ifEmpty { " " }
+                val annotated =
+                    if (highlightTerms.isNotEmpty()) {
+                        buildAnnotatedString {
+                            append(textContent)
+                            for (r in SearchNormalizer.findHighlightRanges(textContent, highlightTerms)) {
+                                addStyle(
+                                    SpanStyle(
+                                        color = colors.accent,
+                                        background = colors.accentSoft,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    start = r.first,
+                                    end = (r.last + 1).coerceAtMost(textContent.length),
+                                )
+                            }
+                        }
+                    } else {
+                        AnnotatedString(textContent)
+                    }
                 Text(
-                    text = line.ifEmpty { " " },
+                    text = annotated,
                     style = baseStyle,
                     color = colors.label,
                     modifier = Modifier.fillMaxWidth(),

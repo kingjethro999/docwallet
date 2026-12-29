@@ -76,6 +76,7 @@ import com.instantdocs.app.openDocumentExternally
 import com.instantdocs.app.preview.DocumentFormatResolver
 import com.instantdocs.app.preview.DocumentKind
 import com.instantdocs.app.scanner.PdfBundler
+import com.instantdocs.app.search.OcrWordBox
 import com.instantdocs.app.shareDocument
 import com.instantdocs.app.ui.components.AppleActionSheet
 import com.instantdocs.app.ui.components.AppleActivityIndicator
@@ -116,9 +117,12 @@ fun ViewerScreen(
     store: DocStore,
     onBack: () -> Unit,
     onShown: (DocItem) -> Unit,
-    onRenamed: (String, String) -> Unit,
+    onRenamed: (String, String, String) -> Unit,
     onDeleted: () -> Unit,
     onCropImage: (DocItem, File) -> Unit = { _, _ -> },
+    initialPage: Int = 1,
+    highlightQuery: String? = null,
+    highlightBoxes: List<OcrWordBox> = emptyList(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -182,6 +186,7 @@ fun ViewerScreen(
                     file = file,
                     contentDescription = doc.title,
                     onToggleChrome = onToggleChrome,
+                    highlightBoxes = highlightBoxes,
                 )
             DocumentKind.Pdf ->
                 PdfDocumentRenderer(
@@ -191,6 +196,8 @@ fun ViewerScreen(
                     bottomBarInsetPadding = bottomPad,
                     onScrolledChange = onScrolledChange,
                     onToggleChrome = onToggleChrome,
+                    initialPage = initialPage,
+                    highlightBoxes = highlightBoxes,
                 )
             DocumentKind.Docx ->
                 DocxDocumentRenderer(
@@ -199,6 +206,7 @@ fun ViewerScreen(
                     bottomBarInsetPadding = bottomPad,
                     onScrolledChange = onScrolledChange,
                     onOpenExternally = { openDocumentExternally(context, store, doc) },
+                    highlightQuery = highlightQuery,
                 )
             DocumentKind.PlainText ->
                 PlainTextDocumentRenderer(
@@ -207,6 +215,7 @@ fun ViewerScreen(
                     topBarInsetPadding = topPad,
                     bottomBarInsetPadding = bottomPad,
                     onScrolledChange = onScrolledChange,
+                    highlightQuery = highlightQuery,
                 )
             DocumentKind.Unsupported ->
                 UnsupportedDocumentRenderer(
@@ -259,7 +268,7 @@ fun ViewerScreenContent(
         onExport = {},
         onOpenExternally = {},
         onCrop = {},
-        onRenamed = onRenamed,
+        onRenamed = { newTitle, newCategory, _ -> onRenamed(newTitle, newCategory) },
         onDeleted = onDeleted,
         modifier = modifier,
     ) { _, _, _, onToggleChrome ->
@@ -329,7 +338,7 @@ private fun DocumentViewerShell(
     onExport: () -> Unit,
     onOpenExternally: () -> Unit,
     onCrop: () -> Unit,
-    onRenamed: (String, String) -> Unit,
+    onRenamed: (String, String, String) -> Unit,
     onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (
@@ -576,8 +585,8 @@ private fun DocumentViewerShell(
                 EditDetailsSheet(
                     doc = doc,
                     onDismiss = { showEditSheet = false },
-                    onSave = { newTitle, newCategory ->
-                        onRenamed(newTitle, newCategory)
+                    onSave = { newTitle, newCategory, newNote ->
+                        onRenamed(newTitle, newCategory, newNote)
                         showEditSheet = false
                     },
                 )
@@ -714,6 +723,21 @@ private fun DocumentInfoSheet(
                 InfoRow("Times Shown", doc.showCount.toString())
             }
 
+            if (doc.note.isNotBlank()) {
+                Spacer(Modifier.height(AppleSpacing.sectionGap))
+                AppleInsetGroupedSection(
+                    header = "Note",
+                    footer = "Indexed at title weight so you can always find this document.",
+                ) {
+                    Text(
+                        text = doc.note,
+                        style = typography.body,
+                        color = colors.label,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+
             if (doc.ocrText.isNotBlank()) {
                 Spacer(Modifier.height(AppleSpacing.sectionGap))
                 AppleInsetGroupedSection(
@@ -758,12 +782,13 @@ private fun InfoRow(
 private fun EditDetailsSheet(
     doc: DocItem,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, String) -> Unit,
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     var title by remember(doc.id) { mutableStateOf(doc.title) }
     var category by remember(doc.id) { mutableStateOf(doc.category) }
+    var note by remember(doc.id) { mutableStateOf(doc.note) }
 
     AppleSheetContainer(
         title = "Edit Details",
@@ -774,7 +799,7 @@ private fun EditDetailsSheet(
                 label = "Save",
                 emphasized = true,
                 enabled = title.isNotBlank(),
-                onClick = { onSave(title.trim(), category) },
+                onClick = { onSave(title.trim(), category, note.trim()) },
             )
         },
     ) {
@@ -868,6 +893,45 @@ private fun EditDetailsSheet(
                     if (index < Categories.ALL.lastIndex) {
                         AppleHairlineDivider(startIndent = 56.dp)
                     }
+                }
+            }
+
+            Spacer(Modifier.height(AppleSpacing.sectionGap))
+
+            AppleInsetGroupedSection(
+                header = "Note",
+                footer = "Add context like a payee or school name to boost search.",
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = AppleSpacing.minTouchTarget)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (note.isEmpty()) {
+                        Text(
+                            text = "Add a note to help find this later",
+                            style = typography.body,
+                            color = colors.tertiaryLabel,
+                        )
+                    }
+                    BasicTextField(
+                        value = note,
+                        onValueChange = { note = it },
+                        textStyle = typography.body.copy(color = colors.label),
+                        cursorBrush = SolidColor(colors.accent),
+                        keyboardOptions =
+                            KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Done,
+                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = "Document note" },
+                    )
                 }
             }
         }

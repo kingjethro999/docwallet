@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +41,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.instantdocs.app.search.OcrWordBox
+import com.instantdocs.app.search.SearchHit
+import com.instantdocs.app.search.SearchRuntime
 import com.instantdocs.app.ui.screens.AddDocumentSheet
 import com.instantdocs.app.ui.screens.AddLaunchMode
 import com.instantdocs.app.ui.screens.CameraCaptureScreen
@@ -64,6 +69,9 @@ sealed interface Screen {
 
     data class Viewer(
         val docId: String,
+        val initialPage: Int = 1,
+        val highlightQuery: String? = null,
+        val highlightBoxes: List<OcrWordBox> = emptyList(),
     ) : Screen
 }
 
@@ -93,6 +101,10 @@ private fun App() {
     val onboardingPrefs = remember { OnboardingPrefs(context.applicationContext) }
     var docs by remember { mutableStateOf(store.loadAll()) }
     var query by remember { mutableStateOf("") }
+    var searchHits by remember { mutableStateOf<List<SearchHit>?>(null) }
+    var suggestedCorrection by remember { mutableStateOf<String?>(null) }
+    var searchSeq by remember { mutableLongStateOf(0L) }
+    val indexingProgress by SearchRuntime.progressFlow.collectAsState()
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var addSheetMode by remember { mutableStateOf<AddLaunchMode?>(null) }
     var preloadedDoc by remember { mutableStateOf<PreloadedDocument?>(null) }
@@ -115,6 +127,36 @@ private fun App() {
     LaunchedEffect(Unit) {
         delay(if (reduceMotion) 450L else 1050L)
         showSplash = false
+    }
+
+    // Warm SQLite FTS5 index off the main thread and backfill any unindexed vault files.
+    LaunchedEffect(Unit) {
+        SearchRuntime.syncAndBackfill(context, docs)
+    }
+
+    // Live offline FTS5 search with tiny 50ms debounce and sequence guard to drop stale replies.
+    LaunchedEffect(query, docs.size, indexingProgress.ready) {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) {
+            searchHits = null
+            suggestedCorrection = null
+            return@LaunchedEffect
+        }
+        val mySeq = ++searchSeq
+        delay(50L)
+        val response =
+            withContext(Dispatchers.IO) {
+                runCatching { SearchRuntime.getIndex(context).search(trimmed, limit = 60) }.getOrNull()
+            }
+        if (mySeq == searchSeq) {
+            if (response != null) {
+                searchHits = response.hits
+                suggestedCorrection = response.suggestedCorrection
+            } else {
+                searchHits = null
+                suggestedCorrection = null
+            }
+        }
     }
 
     LaunchedEffect(showSplash, onboardingData.onboardingCompleted) {
@@ -218,8 +260,27 @@ private fun App() {
                             },
                             onDeleteDoc = { doc ->
                                 docs = store.delete(docs, doc.id)
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching { SearchRuntime.getIndex(context).removeDocument(doc.id) }
+                                    SearchRuntime.refreshProgress(context)
+                                }
                             },
-                            onOpen = { screen = Screen.Viewer(it.id) },
+                            searchHits = searchHits,
+                            suggestedCorrection = suggestedCorrection,
+                            indexingProgress = indexingProgress,
+                            onApplySuggestion = { correction -> query = correction },
+                            onRetryFailed = {
+                                scope.launch { SearchRuntime.retryFailed(context) }
+                            },
+                            onOpen = { doc, hit ->
+                                screen =
+                                    Screen.Viewer(
+                                        docId = doc.id,
+                                        initialPage = hit?.bestPageNo ?: 1,
+                                        highlightQuery = query.takeIf { it.isNotBlank() && hit != null },
+                                        highlightBoxes = hit?.matchBoxes.orEmpty(),
+                                    )
+                            },
                         )
 
                     is Screen.Viewer -> {
@@ -230,26 +291,50 @@ private fun App() {
                             ViewerScreen(
                                 doc = doc,
                                 store = store,
+                                initialPage = current.initialPage,
+                                highlightQuery = current.highlightQuery,
+                                highlightBoxes = current.highlightBoxes,
                                 onBack = { screen = Screen.Home },
                                 onShown = { shown ->
+                                    val shownAt = System.currentTimeMillis()
+                                    val nextCount = shown.showCount + 1
                                     store.markShown(docs, shown.id)
                                     docs =
                                         docs.map {
                                             if (it.id == shown.id) {
                                                 it.copy(
-                                                    lastShownAt = System.currentTimeMillis(),
-                                                    showCount = it.showCount + 1,
+                                                    lastShownAt = shownAt,
+                                                    showCount = nextCount,
                                                 )
                                             } else {
                                                 it
                                             }
                                         }
+                                    scope.launch(Dispatchers.IO) {
+                                        runCatching {
+                                            SearchRuntime.getIndex(context).updateShown(shown.id, shownAt, nextCount)
+                                        }
+                                    }
                                 },
-                                onRenamed = { newTitle, newCategory ->
-                                    docs = store.rename(docs, doc.id, newTitle, newCategory)
+                                onRenamed = { newTitle, newCategory, newNote ->
+                                    docs = store.rename(docs, doc.id, newTitle, newCategory, newNote)
+                                    scope.launch(Dispatchers.IO) {
+                                        runCatching {
+                                            SearchRuntime.getIndex(context).updateTitleAndCategory(
+                                                docUid = doc.id,
+                                                newTitle = newTitle,
+                                                newCategory = newCategory,
+                                                newNote = newNote,
+                                            )
+                                        }
+                                    }
                                 },
                                 onDeleted = {
                                     docs = store.delete(docs, doc.id)
+                                    scope.launch(Dispatchers.IO) {
+                                        runCatching { SearchRuntime.getIndex(context).removeDocument(doc.id) }
+                                        SearchRuntime.refreshProgress(context)
+                                    }
                                     screen = Screen.Home
                                 },
                                 onCropImage = { targetDoc, file ->
@@ -371,6 +456,7 @@ private fun App() {
                         query = saved.title
                         addSheetMode = null
                         preloadedDoc = null
+                        scope.launch { SearchRuntime.registerNewDocument(context, saved) }
                     },
                 )
             }
@@ -554,6 +640,12 @@ private fun App() {
                                         )
                                     }
                                 docs = updatedDocs
+                                scope.launch(Dispatchers.IO) {
+                                    runCatching {
+                                        SearchRuntime.getIndex(context).clearContentPagesForReindex(replaceId)
+                                    }
+                                    SearchRuntime.enqueueIndexing(context, priorityDocUid = replaceId)
+                                }
                             }
                         } else {
                             preloadedDoc =

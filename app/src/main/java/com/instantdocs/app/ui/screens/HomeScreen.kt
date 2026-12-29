@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +61,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +77,8 @@ import com.instantdocs.app.TourTarget
 import com.instantdocs.app.preview.DocumentFormatResolver
 import com.instantdocs.app.preview.DocumentKind
 import com.instantdocs.app.previewBitmap
+import com.instantdocs.app.search.IndexingProgress
+import com.instantdocs.app.search.SearchHit
 import com.instantdocs.app.shareDocument
 import com.instantdocs.app.ui.components.AppleActionSheet
 import com.instantdocs.app.ui.components.AppleAlertAction
@@ -82,6 +88,7 @@ import com.instantdocs.app.ui.components.AppleExpandingFab
 import com.instantdocs.app.ui.components.AppleFabAction
 import com.instantdocs.app.ui.components.AppleFabActionMenu
 import com.instantdocs.app.ui.components.AppleHairlineDivider
+import com.instantdocs.app.ui.components.AppleInlineBanner
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
 import com.instantdocs.app.ui.components.AppleListRow
 import com.instantdocs.app.ui.components.AppleNavIconButton
@@ -124,7 +131,12 @@ fun HomeScreen(
     onTourPrevious: () -> Unit = {},
     onTourSkip: () -> Unit = {},
     onDeleteDoc: (DocItem) -> Unit = {},
-    onOpen: (DocItem) -> Unit,
+    searchHits: List<SearchHit>? = null,
+    suggestedCorrection: String? = null,
+    indexingProgress: IndexingProgress = IndexingProgress(),
+    onApplySuggestion: (String) -> Unit = {},
+    onRetryFailed: () -> Unit = {},
+    onOpen: (DocItem, SearchHit?) -> Unit,
 ) {
     val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
@@ -145,7 +157,13 @@ fun HomeScreen(
         onTourSkip = onTourSkip,
         onShareDoc = { shareDocument(context, store, it) },
         onDeleteDoc = onDeleteDoc,
-        onOpen = onOpen,
+        searchHits = searchHits,
+        suggestedCorrection = suggestedCorrection,
+        indexingProgress = indexingProgress,
+        onApplySuggestion = onApplySuggestion,
+        onRetryFailed = onRetryFailed,
+        onOpen = { onOpen(it, null) },
+        onOpenHit = onOpen,
         thumbnailContent = { doc ->
             val kind = remember(doc.mime, doc.fileName) { DocumentFormatResolver.resolve(doc.mime, doc.fileName) }
             val hasVisualPreview = kind == DocumentKind.Image || kind == DocumentKind.Pdf
@@ -189,6 +207,12 @@ fun HomeScreenContent(
     onTourSkip: () -> Unit = {},
     onShareDoc: (DocItem) -> Unit = {},
     onDeleteDoc: (DocItem) -> Unit = {},
+    searchHits: List<SearchHit>? = null,
+    suggestedCorrection: String? = null,
+    indexingProgress: IndexingProgress = IndexingProgress(),
+    onApplySuggestion: (String) -> Unit = {},
+    onRetryFailed: () -> Unit = {},
+    onOpenHit: (DocItem, SearchHit?) -> Unit = { doc, _ -> onOpen(doc) },
     initialFabExpanded: Boolean = true,
     initialFabMenuOpen: Boolean = false,
     thumbnailContent: @Composable (DocItem) -> Unit = { doc -> DocThumbnail(doc = doc, bitmap = null) },
@@ -260,15 +284,22 @@ fun HomeScreenContent(
 
     BackHandler(enabled = fabMenuOpen) { fabMenuOpen = false }
 
-    val results =
-        remember(docs, query, selectedCategory) {
-            val searched = SearchEngine.search(docs, query)
+    val docsById = remember(docs) { docs.associateBy { it.id } }
+    val resultEntries: List<Pair<DocItem, SearchHit?>> =
+        remember(docs, docsById, query, selectedCategory, searchHits) {
+            val raw: List<Pair<DocItem, SearchHit?>> =
+                if (query.isNotBlank() && searchHits != null) {
+                    searchHits.mapNotNull { hit -> docsById[hit.docUid]?.let { it to hit } }
+                } else {
+                    SearchEngine.search(docs, query).map { it to null }
+                }
             if (selectedCategory == "All") {
-                searched
+                raw
             } else {
-                searched.filter { it.category == selectedCategory }
+                raw.filter { it.first.category == selectedCategory }
             }
         }
+    val results = remember(resultEntries) { resultEntries.map { it.first } }
 
     val sectionHeader =
         when {
@@ -400,7 +431,42 @@ fun HomeScreenContent(
                                         onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
                                     )
                                 }
-                                Spacer(Modifier.height(AppleSpacing.sectionGap))
+                                Spacer(Modifier.height(12.dp))
+                                if (indexingProgress.isActive) {
+                                    val done = (indexingProgress.total - indexingProgress.activeCount).coerceAtLeast(0)
+                                    AppleInlineBanner(
+                                        text =
+                                            "Reading $done of ${indexingProgress.total} documents. " +
+                                                "Some results may be missing.",
+                                        loading = true,
+                                    )
+                                    Spacer(Modifier.height(12.dp))
+                                } else if (indexingProgress.failed > 0 && docs.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        AppleInlineBanner(
+                                            text = "${indexingProgress.failed} file(s) could not be indexed",
+                                            icon = AppleSymbols.ExclamationTriangle,
+                                            isError = true,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = "Retry",
+                                            style = typography.footnote.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.accent,
+                                            modifier =
+                                                Modifier
+                                                    .clip(AppleRadii.pill)
+                                                    .clickable { onRetryFailed() }
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                }
+                                Spacer(Modifier.height(AppleSpacing.sectionGap - 12.dp))
                             }
                         }
                     }
@@ -439,18 +505,33 @@ fun HomeScreenContent(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 val description =
-                                    if (query.isNotBlank()) {
-                                        "No documents matched \"$query\". Try fewer words or a document type."
-                                    } else {
-                                        "No documents saved in $selectedCategory yet."
+                                    when {
+                                        query.isNotBlank() && !suggestedCorrection.isNullOrBlank() ->
+                                            "No exact matches for \"$query\". Did you mean \"$suggestedCorrection\"?"
+                                        query.isNotBlank() ->
+                                            "No documents matched \"$query\". Try fewer words or a document type."
+                                        else ->
+                                            "No documents saved in $selectedCategory yet."
+                                    }
+                                val actionLabel =
+                                    when {
+                                        query.isNotBlank() && !suggestedCorrection.isNullOrBlank() ->
+                                            "Search \"$suggestedCorrection\""
+                                        query.isNotBlank() -> "Clear Search"
+                                        else -> "Show All"
                                     }
                                 AppleContentUnavailable(
                                     icon = AppleSymbols.DocTextMagnifyingGlass,
                                     title = "No Results",
                                     description = description,
-                                    actionLabel = if (query.isNotBlank()) "Clear Search" else "Show All",
+                                    actionLabel = actionLabel,
                                     onAction = {
-                                        if (query.isNotBlank()) onQueryChange("") else onCategoryChange("All")
+                                        when {
+                                            query.isNotBlank() && !suggestedCorrection.isNullOrBlank() ->
+                                                onApplySuggestion(suggestedCorrection)
+                                            query.isNotBlank() -> onQueryChange("")
+                                            else -> onCategoryChange("All")
+                                        }
                                     },
                                 )
                             }
@@ -460,16 +541,26 @@ fun HomeScreenContent(
                     else -> {
                         item(key = "results_section") {
                             AppleInsetGroupedSection(header = sectionHeader) {
-                                results.forEachIndexed { index, doc ->
+                                resultEntries.forEachIndexed { index, (doc, hit) ->
                                     AppleListRow(
-                                        onClick = { onOpen(doc) },
+                                        onClick = { onOpenHit(doc, hit) },
                                         onLongClick = { contextDoc = doc },
                                         showChevron = true,
                                         verticalPadding = 10.dp,
                                         leading = { thumbnailContent(doc) },
                                     ) {
+                                        val titleText =
+                                            if (hit != null && hit.titleHighlightRanges.isNotEmpty()) {
+                                                buildHighlightedText(
+                                                    text = doc.title,
+                                                    ranges = hit.titleHighlightRanges,
+                                                    highlightColor = colors.accent,
+                                                )
+                                            } else {
+                                                AnnotatedString(doc.title)
+                                            }
                                         Text(
-                                            text = doc.title,
+                                            text = titleText,
                                             style = typography.headline,
                                             color = colors.label,
                                             maxLines = 2,
@@ -482,21 +573,63 @@ fun HomeScreenContent(
                                                 append(doc.category)
                                                 append(" · ")
                                                 append(formatDocDate(doc.createdAt))
-                                                append(" · ")
-                                                append(sourceLabel)
-                                                if (doc.showCount > 0) {
+                                                if (hit != null && hit.bestPageNo > 1) {
+                                                    append(" · Page ${hit.bestPageNo}")
+                                                } else {
+                                                    append(" · ")
+                                                    append(sourceLabel)
+                                                }
+                                                if (doc.showCount > 0 && hit == null) {
                                                     append(" · ${doc.showCount}×")
                                                 }
                                             }
-                                        Text(
-                                            text = meta,
-                                            style = typography.footnote,
-                                            color = colors.secondaryLabel,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = meta,
+                                                style = typography.footnote,
+                                                color = colors.secondaryLabel,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false),
+                                            )
+                                            if (hit?.matchedAmount != null) {
+                                                Spacer(Modifier.width(6.dp))
+                                                Box(
+                                                    modifier =
+                                                        Modifier
+                                                            .clip(AppleRadii.pill)
+                                                            .background(colors.accentSoft)
+                                                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                                                ) {
+                                                    Text(
+                                                        text = hit.matchedAmount,
+                                                        style =
+                                                            typography.caption2.copy(
+                                                                fontWeight = FontWeight.SemiBold,
+                                                            ),
+                                                        color = colors.accent,
+                                                        maxLines = 1,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (hit != null && hit.snippet.isNotBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text =
+                                                    buildHighlightedText(
+                                                        text = hit.snippet,
+                                                        ranges = hit.highlightRanges,
+                                                        highlightColor = colors.accent,
+                                                    ),
+                                                style = typography.footnote,
+                                                color = colors.secondaryLabel,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
-                                    if (index < results.lastIndex) {
+                                    if (index < resultEntries.lastIndex) {
                                         AppleHairlineDivider(startIndent = 70.dp)
                                     }
                                 }
@@ -691,6 +824,26 @@ fun HomeScreenContent(
         )
     }
 }
+
+private fun buildHighlightedText(
+    text: String,
+    ranges: List<IntRange>,
+    highlightColor: androidx.compose.ui.graphics.Color,
+): AnnotatedString =
+    buildAnnotatedString {
+        append(text)
+        for (range in ranges) {
+            val start = range.first.coerceIn(0, text.length)
+            val end = (range.last + 1).coerceIn(start, text.length)
+            if (end > start) {
+                addStyle(
+                    style = SpanStyle(color = highlightColor, fontWeight = FontWeight.SemiBold),
+                    start = start,
+                    end = end,
+                )
+            }
+        }
+    }
 
 @Composable
 private fun CategoryFilterBar(

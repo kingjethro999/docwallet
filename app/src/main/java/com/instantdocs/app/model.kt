@@ -12,6 +12,7 @@ data class DocItem(
     var lastShownAt: Long = 0L,
     var showCount: Int = 0,
     var ocrText: String = "",
+    var note: String = "",
 )
 
 object Categories {

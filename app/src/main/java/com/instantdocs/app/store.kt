@@ -38,6 +38,7 @@ class DocStore(
                     lastShownAt = o.optLong("lastShownAt", 0L),
                     showCount = o.optInt("showCount", 0),
                     ocrText = o.optString("ocrText", ""),
+                    note = o.optString("note", ""),
                 )
             }
         } catch (e: Exception) {
@@ -59,7 +60,8 @@ class DocStore(
                     .put("createdAt", d.createdAt)
                     .put("lastShownAt", d.lastShownAt)
                     .put("showCount", d.showCount)
-                    .put("ocrText", d.ocrText.take(8000)),
+                    .put("ocrText", d.ocrText.take(8000))
+                    .put("note", d.note.take(500)),
             )
         }
         metaFile.writeText(arr.toString())
@@ -75,6 +77,7 @@ class DocStore(
         category: String,
         source: String,
         ocrText: String,
+        note: String = "",
     ): DocItem {
         val id = UUID.randomUUID().toString()
         val fileName = "$id.$ext"
@@ -89,6 +92,7 @@ class DocStore(
                 source = source,
                 createdAt = System.currentTimeMillis(),
                 ocrText = ocrText,
+                note = note.trim(),
             )
         persist(listOf(doc) + existing)
         return doc
@@ -127,10 +131,19 @@ class DocStore(
         docId: String,
         newTitle: String,
         newCategory: String,
+        newNote: String? = null,
     ): List<DocItem> {
         val updated =
             docs.map {
-                if (it.id == docId) it.copy(title = newTitle, category = newCategory) else it
+                if (it.id == docId) {
+                    it.copy(
+                        title = newTitle,
+                        category = newCategory,
+                        note = newNote?.trim() ?: it.note,
+                    )
+                } else {
+                    it
+                }
             }
         persist(updated)
         return updated

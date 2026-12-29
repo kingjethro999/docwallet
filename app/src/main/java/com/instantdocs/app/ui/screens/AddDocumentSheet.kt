@@ -123,6 +123,7 @@ fun AddDocumentSheet(
     var pendingExt by remember { mutableStateOf("jpg") }
     var pendingKind by remember { mutableStateOf(DocumentKind.Image) }
     var title by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Other") }
     var ocrReading by remember { mutableStateOf(false) }
     var ocrTextState by remember { mutableStateOf("") }
@@ -158,6 +159,7 @@ fun AddDocumentSheet(
                 .replace('-', ' ')
                 .trim()
         title = ""
+        note = ""
         category = "Other"
         ocrTextState = ""
         error = null
@@ -403,6 +405,7 @@ fun AddDocumentSheet(
                 null
             },
         title = title,
+        note = note,
         category = category,
         ocrReading = ocrReading,
         ocrComplete = !ocrReading && ocrTextState.isNotBlank(),
@@ -415,6 +418,7 @@ fun AddDocumentSheet(
             permissions.openSettings()
         },
         onTitleChange = { title = it },
+        onNoteChange = { note = it },
         onCategoryChange = { category = it },
         onScanClick = { launchCamera() },
         onChoosePhotoClick = {
@@ -445,6 +449,7 @@ fun AddDocumentSheet(
                             category = category,
                             source = pendingSource,
                             ocrText = ocrTextState,
+                            note = note.trim(),
                         )
                     }
                 saving = false
@@ -487,6 +492,8 @@ fun AddDocumentSheetContent(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    note: String = "",
+    onNoteChange: (String) -> Unit = {},
     onChoosePhotoClick: () -> Unit = onUploadClick,
     fileBadge: String? = null,
     fileSubtitle: String? = null,
@@ -776,7 +783,10 @@ fun AddDocumentSheetContent(
                     Spacer(Modifier.height(16.dp))
                 }
 
-                AppleInsetGroupedSection(header = "Details") {
+                AppleInsetGroupedSection(
+                    header = "Details",
+                    footer = "Optional note is indexed at title weight for instant search.",
+                ) {
                     Row(
                         modifier =
                             Modifier
@@ -846,6 +856,51 @@ fun AddDocumentSheetContent(
                                     modifier = Modifier.size(17.dp),
                                 )
                             }
+                        }
+                    }
+                    AppleHairlineDivider(startIndent = 16.dp)
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = AppleSpacing.minTouchTarget)
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Note",
+                            style = typography.body,
+                            color = colors.label,
+                            modifier = Modifier.width(56.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (note.isEmpty()) {
+                                Text(
+                                    text = "Add context (optional)",
+                                    style = typography.body,
+                                    color = colors.tertiaryLabel,
+                                )
+                            }
+                            BasicTextField(
+                                value = note,
+                                onValueChange = onNoteChange,
+                                singleLine = true,
+                                textStyle = typography.body.copy(color = colors.label),
+                                cursorBrush = SolidColor(colors.accent),
+                                keyboardOptions =
+                                    KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Sentences,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .semantics { contentDescription = "Document note" },
+                            )
                         }
                     }
                 }
