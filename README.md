@@ -1,8 +1,10 @@
-# DocWallet
+# Instant Docs
 
-DocWallet is an offline-first Android document wallet built for pulling up
-important files in seconds: an admission letter at a school gate, an ID card or
-NIN slip away from your wallet, or a payment receipt on the spot.
+Instant Docs (launcher label: Docs) is an offline-first Android document wallet
+built for pulling up important files in seconds: an admission letter at a school
+gate, an ID card or NIN slip away from your wallet, or a payment receipt on the
+spot. The package ID and repository remain `com.docwallet.app` and `docwallet`
+so existing installs update in place.
 
 Everything stays in private app storage. OCR runs on the device with bundled
 Google ML Kit Text Recognition, and search runs in memory without a network

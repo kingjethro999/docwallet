@@ -24,7 +24,7 @@ import com.docwallet.app.R
 /**
  * Semantic dynamic color tokens mapped directly from Apple's iOS UIKit
  * Human Interface Guidelines (Light, Dark Base, and Dark Elevated), paired
- * with an accessible brand orange accent derived from DocWallet's `icon.jpg`.
+ * with an accessible brand orange accent derived from Instant Docs' `icon.jpg`.
  */
 @Immutable
 data class AppleColors(

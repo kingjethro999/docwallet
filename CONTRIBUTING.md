@@ -1,4 +1,4 @@
-# Contributing to DocWallet
+# Contributing to Instant Docs
 
 Thanks for contributing.
 

@@ -8,6 +8,9 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Changed
 
+- Renamed app branding to Instant Docs with installed Android launcher label
+  Docs (keeping `com.docwallet.app` so existing installs update in place),
+  and updated project and CI/release artifact names to `InstantDocs`.
 - Rebuilt the UI around Apple's Human Interface Guidelines (HIG) with Light,
   Dark, and Dark Elevated semantic surfaces, one steady brand orange accent
   derived from `icon.jpg` (no multi-color category switching), bundled offline

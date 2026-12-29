@@ -1,12 +1,14 @@
-# DocWallet: agent instructions
+# Instant Docs: agent instructions
 
-DocWallet is an offline-first Android document wallet written in Kotlin and
-Jetpack Compose, with bundled Google ML Kit Text Recognition. Users scan or
-import documents such as admission letters, ID cards, NIN slips, and receipts,
-index their text on the device, search in plain language, and open any file
-full screen. The UI follows Apple's Human Interface Guidelines (HIG) in Light
-and Dark Mode using a monochrome palette with one brand orange accent derived
-from `icon.jpg`, bundled Inter typography, and Iconsax vector icons.
+Instant Docs (installed Android launcher label: Docs) is an offline-first
+Android document wallet written in Kotlin and Jetpack Compose, with bundled
+Google ML Kit Text Recognition. The package ID and repository remain
+`com.docwallet.app` and `docwallet` so existing installs update in place. Users
+scan or import documents such as admission letters, ID cards, NIN slips, and
+receipts, index their text on the device, search in plain language, and open
+any file full screen. The UI follows Apple's Human Interface Guidelines (HIG) in
+Light and Dark Mode using a monochrome palette with one brand orange accent
+derived from `icon.jpg`, bundled Inter typography, and Iconsax vector icons.
 
 ## Versioning (every commit bumps by 0.0.1)
 
