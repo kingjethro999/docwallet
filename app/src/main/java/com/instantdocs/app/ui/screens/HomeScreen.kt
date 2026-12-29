@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -41,9 +42,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -53,10 +59,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.instantdocs.app.AppTour
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
 import com.instantdocs.app.SearchEngine
+import com.instantdocs.app.TourTarget
 import com.instantdocs.app.previewBitmap
 import com.instantdocs.app.ui.components.AppleContentUnavailable
 import com.instantdocs.app.ui.components.AppleExpandingFab
@@ -65,9 +73,11 @@ import com.instantdocs.app.ui.components.AppleFabActionMenu
 import com.instantdocs.app.ui.components.AppleHairlineDivider
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
 import com.instantdocs.app.ui.components.AppleListRow
+import com.instantdocs.app.ui.components.AppleNavIconButton
 import com.instantdocs.app.ui.components.AppleNavigationBar
 import com.instantdocs.app.ui.components.AppleSearchBar
 import com.instantdocs.app.ui.components.AppleSegmentedControl
+import com.instantdocs.app.ui.components.AppleTourOverlay
 import com.instantdocs.app.ui.components.DocThumbnail
 import com.instantdocs.app.ui.icons.AppleSymbols
 import com.instantdocs.app.ui.theme.AppleMotion
@@ -96,6 +106,11 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onQuickScan: () -> Unit = {},
     onQuickUpload: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    tourStepIndex: Int? = null,
+    onTourNext: () -> Unit = {},
+    onTourPrevious: () -> Unit = {},
+    onTourSkip: () -> Unit = {},
     onOpen: (DocItem) -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
@@ -109,6 +124,11 @@ fun HomeScreen(
         onAdd = onAdd,
         onQuickScan = onQuickScan,
         onQuickUpload = onQuickUpload,
+        onOpenSettings = onOpenSettings,
+        tourStepIndex = tourStepIndex,
+        onTourNext = onTourNext,
+        onTourPrevious = onTourPrevious,
+        onTourSkip = onTourSkip,
         onOpen = onOpen,
         thumbnailContent = { doc ->
             val bmp by produceState<Bitmap?>(null, doc.id) {
@@ -134,6 +154,11 @@ fun HomeScreenContent(
     modifier: Modifier = Modifier,
     onQuickScan: () -> Unit = {},
     onQuickUpload: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    tourStepIndex: Int? = null,
+    onTourNext: () -> Unit = {},
+    onTourPrevious: () -> Unit = {},
+    onTourSkip: () -> Unit = {},
     initialFabExpanded: Boolean = true,
     initialFabMenuOpen: Boolean = false,
     thumbnailContent: @Composable (DocItem) -> Unit = { doc -> DocThumbnail(doc = doc, bitmap = null) },
@@ -158,6 +183,22 @@ fun HomeScreenContent(
     var fabExpanded by remember { mutableStateOf(initialFabExpanded) }
     var fabMenuOpen by remember { mutableStateOf(initialFabMenuOpen) }
     var interactionTick by remember { mutableLongStateOf(0L) }
+    var rootOriginInWindow by remember { mutableStateOf(Offset.Zero) }
+    val targetBounds = remember { mutableStateMapOf<TourTarget, Rect>() }
+    val tourActive = tourStepIndex != null && tourStepIndex in AppTour.steps.indices
+
+    LaunchedEffect(tourStepIndex) {
+        val step = tourStepIndex?.let { AppTour.steps.getOrNull(it) } ?: return@LaunchedEffect
+        when (step.target) {
+            TourTarget.Fab -> {
+                fabExpanded = true
+                fabMenuOpen = false
+            }
+            TourTarget.SearchBar, TourTarget.CategoryFilter, TourTarget.SettingsButton -> {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
 
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
@@ -210,7 +251,8 @@ fun HomeScreenContent(
         modifier =
             modifier
                 .fillMaxSize()
-                .background(colors.systemGroupedBackground),
+                .background(colors.systemGroupedBackground)
+                .onGloballyPositioned { rootOriginInWindow = it.positionInWindow() },
     ) {
         Column(
             modifier =
@@ -233,6 +275,22 @@ fun HomeScreenContent(
                 title = "Documents",
                 scrolled = scrolled,
                 titleVisible = scrolled,
+                trailingContent = {
+                    AppleNavIconButton(
+                        icon = AppleSymbols.Settings,
+                        contentDescription = "Settings",
+                        onClick = onOpenSettings,
+                        modifier =
+                            Modifier.onGloballyPositioned { coords ->
+                                val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                targetBounds[TourTarget.SettingsButton] =
+                                    Rect(
+                                        topLeft,
+                                        Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                    )
+                            },
+                    )
+                },
             )
 
             LazyColumn(
@@ -262,26 +320,49 @@ fun HomeScreenContent(
                                     .semantics { heading() },
                         )
 
-                        if (docs.isNotEmpty()) {
+                        if (docs.isNotEmpty() || tourActive) {
                             AppleSearchBar(
                                 query = query,
                                 onQueryChange = onQueryChange,
                                 placeholder = "Search documents",
+                                modifier =
+                                    Modifier.onGloballyPositioned { coords ->
+                                        val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                        targetBounds[TourTarget.SearchBar] =
+                                            Rect(
+                                                topLeft,
+                                                Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                            )
+                                    },
                             )
                             Spacer(Modifier.height(12.dp))
                             val selectedIndex = FILTER_OPTIONS.indexOf(selectedCategory).coerceAtLeast(0)
-                            if (fontScale > 1.3f) {
-                                AccessibleCategoryFilterRow(
-                                    options = FILTER_OPTIONS,
-                                    selectedIndex = selectedIndex,
-                                    onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
-                                )
-                            } else {
-                                AppleSegmentedControl(
-                                    options = FILTER_OPTIONS,
-                                    selectedIndex = selectedIndex,
-                                    onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
-                                )
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .onGloballyPositioned { coords ->
+                                            val topLeft = coords.positionInWindow() - rootOriginInWindow
+                                            targetBounds[TourTarget.CategoryFilter] =
+                                                Rect(
+                                                    topLeft,
+                                                    Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                                )
+                                        },
+                            ) {
+                                if (fontScale > 1.3f) {
+                                    AccessibleCategoryFilterRow(
+                                        options = FILTER_OPTIONS,
+                                        selectedIndex = selectedIndex,
+                                        onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
+                                    )
+                                } else {
+                                    AppleSegmentedControl(
+                                        options = FILTER_OPTIONS,
+                                        selectedIndex = selectedIndex,
+                                        onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
+                                    )
+                                }
                             }
                             Spacer(Modifier.height(AppleSpacing.sectionGap))
                         }
@@ -456,6 +537,15 @@ fun HomeScreenContent(
             AppleExpandingFab(
                 expanded = fabExpanded,
                 menuOpen = fabMenuOpen,
+                modifier =
+                    Modifier.onGloballyPositioned { coords ->
+                        val topLeft = coords.positionInWindow() - rootOriginInWindow
+                        targetBounds[TourTarget.Fab] =
+                            Rect(
+                                topLeft,
+                                Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                            )
+                    },
                 onClick = {
                     if (fabMenuOpen) {
                         fabMenuOpen = false
@@ -467,6 +557,17 @@ fun HomeScreenContent(
                     fabExpanded = false
                     fabMenuOpen = true
                 },
+            )
+        }
+
+        if (tourActive && tourStepIndex != null) {
+            AppleTourOverlay(
+                steps = AppTour.steps,
+                currentStepIndex = tourStepIndex,
+                targetBounds = targetBounds,
+                onNext = onTourNext,
+                onPrevious = onTourPrevious,
+                onSkip = onTourSkip,
             )
         }
     }

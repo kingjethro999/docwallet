@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +41,13 @@ import androidx.compose.ui.unit.dp
 import com.instantdocs.app.ui.screens.AddDocumentSheet
 import com.instantdocs.app.ui.screens.AddLaunchMode
 import com.instantdocs.app.ui.screens.HomeScreen
+import com.instantdocs.app.ui.screens.OnboardingSheet
+import com.instantdocs.app.ui.screens.SettingsSheet
+import com.instantdocs.app.ui.screens.SplashScreen
 import com.instantdocs.app.ui.screens.ViewerScreen
 import com.instantdocs.app.ui.theme.AppleMotion
 import com.instantdocs.app.ui.theme.AppleTheme
+import kotlinx.coroutines.delay
 
 sealed interface Screen {
     data object Home : Screen
@@ -68,25 +73,46 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     val context = LocalContext.current
     val store = remember { DocStore(context.applicationContext) }
+    val onboardingPrefs = remember { OnboardingPrefs(context.applicationContext) }
     var docs by remember { mutableStateOf(store.loadAll()) }
     var query by remember { mutableStateOf("") }
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var addSheetMode by remember { mutableStateOf<AddLaunchMode?>(null) }
-    val showAddSheet = addSheetMode != null
+    var onboardingData by remember { mutableStateOf(onboardingPrefs.load()) }
+    var showSplash by remember { mutableStateOf(true) }
+    var showOnboarding by remember { mutableStateOf(false) }
+    var autoOnboardingTriggered by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var tourStepIndex by remember { mutableStateOf<Int?>(null) }
 
+    val showAddSheet = addSheetMode != null
+    val hasModalSheet = showAddSheet || showSettings || showOnboarding
     val reduceMotion = AppleTheme.reduceMotion
+
+    LaunchedEffect(Unit) {
+        delay(if (reduceMotion) 450L else 1050L)
+        showSplash = false
+    }
+
+    LaunchedEffect(showSplash, onboardingData.onboardingCompleted) {
+        if (!showSplash && !onboardingData.onboardingCompleted && !autoOnboardingTriggered) {
+            autoOnboardingTriggered = true
+            showOnboarding = true
+        }
+    }
+
     val bgScale by animateFloatAsState(
-        targetValue = if (showAddSheet && !reduceMotion) 0.97f else 1f,
+        targetValue = if (hasModalSheet && !reduceMotion) 0.97f else 1f,
         animationSpec = AppleMotion.standardSpring(),
         label = "sheetBgScale",
     )
     val bgCorner by animateDpAsState(
-        targetValue = if (showAddSheet && !reduceMotion) 14.dp else 0.dp,
+        targetValue = if (hasModalSheet && !reduceMotion) 14.dp else 0.dp,
         animationSpec = AppleMotion.standardSpring(),
         label = "sheetBgCorner",
     )
     val bgBlur by animateDpAsState(
-        targetValue = if (showAddSheet) 14.dp else 0.dp,
+        targetValue = if (hasModalSheet) 14.dp else 0.dp,
         animationSpec = tween(durationMillis = if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 220),
         label = "sheetBgBlur",
     )
@@ -138,6 +164,26 @@ private fun App() {
                             onAdd = { addSheetMode = AddLaunchMode.Picker },
                             onQuickScan = { addSheetMode = AddLaunchMode.Scan },
                             onQuickUpload = { addSheetMode = AddLaunchMode.Upload },
+                            onOpenSettings = { showSettings = true },
+                            tourStepIndex = tourStepIndex,
+                            onTourNext = {
+                                val next = tourStepIndex?.let { nextTourIndex(it) }
+                                tourStepIndex = next
+                                if (next == null) {
+                                    val updated = onboardingData.copy(tourCompleted = true)
+                                    onboardingData = updated
+                                    onboardingPrefs.save(updated)
+                                }
+                            },
+                            onTourPrevious = {
+                                tourStepIndex = tourStepIndex?.let { previousTourIndex(it) }
+                            },
+                            onTourSkip = {
+                                tourStepIndex = null
+                                val updated = onboardingData.copy(tourCompleted = true)
+                                onboardingData = updated
+                                onboardingPrefs.save(updated)
+                            },
                             onOpen = { screen = Screen.Viewer(it.id) },
                         )
 
@@ -178,9 +224,9 @@ private fun App() {
             }
         }
 
-        // Dimming scrim behind modal Add Document sheet
+        // Dimming scrim behind modal sheets
         AnimatedVisibility(
-            visible = showAddSheet,
+            visible = hasModalSheet,
             enter = fadeIn(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 220)),
             exit = fadeOut(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180)),
         ) {
@@ -192,7 +238,22 @@ private fun App() {
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { addSheetMode = null },
+                            onClick = {
+                                when {
+                                    showAddSheet -> addSheetMode = null
+                                    showSettings -> showSettings = false
+                                    showOnboarding -> {
+                                        showOnboarding = false
+                                        val updated =
+                                            onboardingData.copy(
+                                                onboardingCompleted = true,
+                                                tourCompleted = true,
+                                            )
+                                        onboardingData = updated
+                                        onboardingPrefs.save(updated)
+                                    }
+                                }
+                            },
                         ),
             )
         }
@@ -233,6 +294,109 @@ private fun App() {
                     },
                 )
             }
+        }
+
+        // Compact bottom-anchored Settings sheet
+        AnimatedVisibility(
+            visible = showSettings,
+            enter =
+                if (reduceMotion) {
+                    fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideInVertically(AppleMotion.sheetSpring()) { it }
+                },
+            exit =
+                if (reduceMotion) {
+                    fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideOutVertically(AppleMotion.standardSpring()) { it }
+                },
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 24.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                SettingsSheet(
+                    onDismiss = { showSettings = false },
+                    onReplayTour = {
+                        showSettings = false
+                        screen = Screen.Home
+                        tourStepIndex = 0
+                    },
+                    onReplayOnboarding = {
+                        showSettings = false
+                        screen = Screen.Home
+                        tourStepIndex = null
+                        showOnboarding = true
+                    },
+                )
+            }
+        }
+
+        // First-time Welcome & Survey sheet
+        AnimatedVisibility(
+            visible = showOnboarding,
+            enter =
+                if (reduceMotion) {
+                    fadeIn(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideInVertically(AppleMotion.sheetSpring()) { it }
+                },
+            exit =
+                if (reduceMotion) {
+                    fadeOut(tween(AppleMotion.REDUCED_FADE_MS))
+                } else {
+                    slideOutVertically(AppleMotion.standardSpring()) { it }
+                },
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .padding(top = 20.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                OnboardingSheet(
+                    initialData = onboardingData,
+                    onComplete = { categories, input, startTour ->
+                        val updated =
+                            onboardingData.copy(
+                                onboardingCompleted = true,
+                                tourCompleted = !startTour,
+                                preferredCategories = categories,
+                                preferredInput = input,
+                            )
+                        onboardingData = updated
+                        onboardingPrefs.save(updated)
+                        showOnboarding = false
+                        screen = Screen.Home
+                        tourStepIndex = if (startTour) 0 else null
+                    },
+                    onSkip = {
+                        val updated =
+                            onboardingData.copy(
+                                onboardingCompleted = true,
+                                tourCompleted = true,
+                            )
+                        onboardingData = updated
+                        onboardingPrefs.save(updated)
+                        showOnboarding = false
+                    },
+                )
+            }
+        }
+
+        // Branded boot splash screen fading out smoothly
+        AnimatedVisibility(
+            visible = showSplash,
+            exit = fadeOut(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 260)),
+        ) {
+            SplashScreen()
         }
     }
 }
