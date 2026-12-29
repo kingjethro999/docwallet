@@ -1,6 +1,7 @@
 package com.docwallet.app.ui.components
 
 import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -66,9 +67,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -226,7 +227,7 @@ fun AppleNavBackButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = AppleSymbols.ChevronLeft,
+            painter = painterResource(AppleSymbols.ChevronLeft),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(22.dp),
@@ -283,7 +284,7 @@ fun AppleNavTextButton(
 
 @Composable
 fun AppleNavIconButton(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -308,10 +309,10 @@ fun AppleNavIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(icon),
             contentDescription = null,
             tint = if (enabled) tint else colors.tertiaryLabel,
-            modifier = Modifier.size(23.dp),
+            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -344,7 +345,7 @@ fun AppleSearchBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = AppleSymbols.MagnifyingGlass,
+                painter = painterResource(AppleSymbols.MagnifyingGlass),
                 contentDescription = null,
                 tint = colors.secondaryLabel,
                 modifier = Modifier.size(18.dp),
@@ -392,7 +393,7 @@ fun AppleSearchBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = AppleSymbols.XmarkCircleFill,
+                        painter = painterResource(AppleSymbols.XmarkCircleFill),
                         contentDescription = null,
                         tint = colors.secondaryLabel,
                         modifier = Modifier.size(17.dp),
@@ -585,7 +586,7 @@ fun AppleListRow(
         if (showChevron) {
             Spacer(Modifier.width(8.dp))
             Icon(
-                imageVector = AppleSymbols.ChevronRight,
+                painter = painterResource(AppleSymbols.ChevronRight),
                 contentDescription = null,
                 tint = colors.tertiaryLabel,
                 modifier = Modifier.size(16.dp),
@@ -1066,7 +1067,7 @@ fun AppleSheetContainer(
 
 @Composable
 fun AppleContentUnavailable(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     description: String,
     modifier: Modifier = Modifier,
@@ -1084,7 +1085,7 @@ fun AppleContentUnavailable(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(icon),
             contentDescription = null,
             tint = colors.secondaryLabel,
             modifier = Modifier.size(48.dp),
@@ -1126,7 +1127,8 @@ fun categoryColor(category: String): Color {
     }
 }
 
-fun categorySymbol(category: String): ImageVector =
+@DrawableRes
+fun categorySymbol(category: String): Int =
     when (category) {
         "Identity" -> AppleSymbols.PersonTextRectangle
         "School" -> AppleSymbols.GraduationCap
@@ -1140,7 +1142,7 @@ fun AppleCategoryBadge(
     modifier: Modifier = Modifier,
     size: Dp = 30.dp,
     tintOverride: Color? = null,
-    iconOverride: ImageVector? = null,
+    @DrawableRes iconOverride: Int? = null,
 ) {
     Box(
         modifier =
@@ -1151,7 +1153,7 @@ fun AppleCategoryBadge(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = iconOverride ?: categorySymbol(category),
+            painter = painterResource(iconOverride ?: categorySymbol(category)),
             contentDescription = null,
             tint = Color.White,
             modifier = Modifier.size(size * 0.6f),
@@ -1163,7 +1165,7 @@ fun AppleCategoryBadge(
 fun AppleInlineBanner(
     text: String,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    @DrawableRes icon: Int? = null,
     isError: Boolean = false,
     loading: Boolean = false,
     tint: Color = if (isError) AppleTheme.colors.destructiveText else AppleTheme.colors.secondaryLabel,
@@ -1192,7 +1194,7 @@ fun AppleInlineBanner(
             }
             icon != null -> {
                 Icon(
-                    imageVector = icon,
+                    painter = painterResource(icon),
                     contentDescription = null,
                     tint = tint,
                     modifier = Modifier.size(18.dp),
@@ -1233,7 +1235,7 @@ fun DocThumbnail(
             )
         } else {
             Icon(
-                imageVector = categorySymbol(doc.category),
+                painter = painterResource(categorySymbol(doc.category)),
                 contentDescription = null,
                 tint = categoryColor(doc.category),
                 modifier = Modifier.size(22.dp),

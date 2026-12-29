@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -210,7 +211,7 @@ fun ViewerScreenContent(
                 }
                 else -> {
                     Icon(
-                        imageVector = categorySymbol(doc.category),
+                        painter = painterResource(categorySymbol(doc.category)),
                         contentDescription = doc.title,
                         tint = categoryColor(doc.category),
                         modifier = Modifier.size(64.dp),
@@ -516,7 +517,7 @@ private fun EditDetailsSheet(
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = AppleSymbols.XmarkCircleFill,
+                                painter = painterResource(AppleSymbols.XmarkCircleFill),
                                 contentDescription = null,
                                 tint = colors.secondaryLabel,
                                 modifier = Modifier.size(17.dp),
@@ -538,7 +539,7 @@ private fun EditDetailsSheet(
                         trailing = {
                             if (isSelected) {
                                 Icon(
-                                    imageVector = AppleSymbols.Checkmark,
+                                    painter = painterResource(AppleSymbols.Checkmark),
                                     contentDescription = "Selected",
                                     tint = colors.accent,
                                     modifier = Modifier.size(18.dp),

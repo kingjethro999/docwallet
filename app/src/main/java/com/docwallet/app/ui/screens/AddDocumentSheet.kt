@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -409,7 +410,7 @@ fun AddDocumentSheetContent(
                             )
                         } else {
                             Icon(
-                                imageVector = AppleSymbols.DocText,
+                                painter = painterResource(AppleSymbols.DocText),
                                 contentDescription = "Document preview",
                                 tint = colors.secondaryLabel,
                                 modifier = Modifier.size(44.dp),
@@ -507,7 +508,7 @@ fun AddDocumentSheetContent(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = AppleSymbols.XmarkCircleFill,
+                                    painter = painterResource(AppleSymbols.XmarkCircleFill),
                                     contentDescription = null,
                                     tint = colors.secondaryLabel,
                                     modifier = Modifier.size(17.dp),
@@ -529,7 +530,7 @@ fun AddDocumentSheetContent(
                             trailing = {
                                 if (isSelected) {
                                     Icon(
-                                        imageVector = AppleSymbols.Checkmark,
+                                        painter = painterResource(AppleSymbols.Checkmark),
                                         contentDescription = "Selected",
                                         tint = colors.accent,
                                         modifier = Modifier.size(18.dp),
