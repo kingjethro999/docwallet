@@ -20,7 +20,11 @@ object AppleSymbols {
 
     @DrawableRes val Camera: Int = R.drawable.ic_ax_camera
 
+    @DrawableRes val Scanner: Int = R.drawable.ic_ax_scanner
+
     @DrawableRes val PhotoOnRectangle: Int = R.drawable.ic_ax_gallery
+
+    @DrawableRes val DocumentUpload: Int = R.drawable.ic_ax_upload
 
     @DrawableRes val DocText: Int = R.drawable.ic_ax_document_text
 
