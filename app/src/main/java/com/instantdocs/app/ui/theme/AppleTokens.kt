@@ -1,4 +1,4 @@
-package com.docwallet.app.ui.theme
+package com.instantdocs.app.ui.theme
 
 import android.provider.Settings
 import androidx.compose.animation.core.Spring
@@ -19,7 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.docwallet.app.R
+import com.instantdocs.app.R
 
 /**
  * Semantic dynamic color tokens mapped directly from Apple's iOS UIKit

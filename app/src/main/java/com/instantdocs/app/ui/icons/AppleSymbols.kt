@@ -1,7 +1,7 @@
-package com.docwallet.app.ui.icons
+package com.instantdocs.app.ui.icons
 
 import androidx.annotation.DrawableRes
-import com.docwallet.app.R
+import com.instantdocs.app.R
 
 /**
  * Official Iconsax linear/bold vector drawables bundled locally as Android

@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -37,12 +37,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.docwallet.app.ui.screens.AddDocumentSheet
-import com.docwallet.app.ui.screens.AddLaunchMode
-import com.docwallet.app.ui.screens.HomeScreen
-import com.docwallet.app.ui.screens.ViewerScreen
-import com.docwallet.app.ui.theme.AppleMotion
-import com.docwallet.app.ui.theme.AppleTheme
+import com.instantdocs.app.ui.screens.AddDocumentSheet
+import com.instantdocs.app.ui.screens.AddLaunchMode
+import com.instantdocs.app.ui.screens.HomeScreen
+import com.instantdocs.app.ui.screens.ViewerScreen
+import com.instantdocs.app.ui.theme.AppleMotion
+import com.instantdocs.app.ui.theme.AppleTheme
 
 sealed interface Screen {
     data object Home : Screen
@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DocWalletTheme {
+            InstantDocsTheme {
                 App()
             }
         }

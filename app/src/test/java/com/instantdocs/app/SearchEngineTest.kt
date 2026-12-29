@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

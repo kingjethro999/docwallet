@@ -1,4 +1,4 @@
-package com.docwallet.app.ui.components
+package com.instantdocs.app.ui.components
 
 import android.graphics.Bitmap
 import androidx.annotation.DrawableRes
@@ -104,13 +104,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.docwallet.app.DocItem
-import com.docwallet.app.ui.icons.AppleSymbols
-import com.docwallet.app.ui.theme.AppleElevatedSurface
-import com.docwallet.app.ui.theme.AppleMotion
-import com.docwallet.app.ui.theme.AppleRadii
-import com.docwallet.app.ui.theme.AppleSpacing
-import com.docwallet.app.ui.theme.AppleTheme
+import com.instantdocs.app.DocItem
+import com.instantdocs.app.ui.icons.AppleSymbols
+import com.instantdocs.app.ui.theme.AppleElevatedSurface
+import com.instantdocs.app.ui.theme.AppleMotion
+import com.instantdocs.app.ui.theme.AppleRadii
+import com.instantdocs.app.ui.theme.AppleSpacing
+import com.instantdocs.app.ui.theme.AppleTheme
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos

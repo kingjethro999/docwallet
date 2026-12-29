@@ -1,10 +1,10 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 import androidx.compose.ui.graphics.Color
-import com.docwallet.app.ui.theme.AppleTypography
-import com.docwallet.app.ui.theme.DarkAppleColors
-import com.docwallet.app.ui.theme.DarkElevatedAppleColors
-import com.docwallet.app.ui.theme.LightAppleColors
+import com.instantdocs.app.ui.theme.AppleTypography
+import com.instantdocs.app.ui.theme.DarkAppleColors
+import com.instantdocs.app.ui.theme.DarkElevatedAppleColors
+import com.instantdocs.app.ui.theme.LightAppleColors
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow

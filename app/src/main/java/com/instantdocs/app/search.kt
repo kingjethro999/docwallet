@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 /**
  * On-device natural-language finding over saved documents.

@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory

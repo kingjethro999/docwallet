@@ -1,4 +1,4 @@
-package com.docwallet.app.ui.previews
+package com.instantdocs.app.ui.previews
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -15,13 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.docwallet.app.DocItem
-import com.docwallet.app.ui.components.AppleAlertAction
-import com.docwallet.app.ui.components.AppleAlertDialog
-import com.docwallet.app.ui.screens.AddDocumentSheetContent
-import com.docwallet.app.ui.screens.HomeScreenContent
-import com.docwallet.app.ui.screens.ViewerScreenContent
-import com.docwallet.app.ui.theme.AppleTheme
+import com.instantdocs.app.DocItem
+import com.instantdocs.app.ui.components.AppleAlertAction
+import com.instantdocs.app.ui.components.AppleAlertDialog
+import com.instantdocs.app.ui.screens.AddDocumentSheetContent
+import com.instantdocs.app.ui.screens.HomeScreenContent
+import com.instantdocs.app.ui.screens.ViewerScreenContent
+import com.instantdocs.app.ui.theme.AppleTheme
 
 private const val SAMPLE_NOW = 1_798_496_522_000L
 private const val DAY_MS = 24L * 60L * 60L * 1000L

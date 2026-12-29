@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -6,10 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.docwallet.app.ui.theme.AppleTheme
+import com.instantdocs.app.ui.theme.AppleTheme
 
 @Composable
-fun DocWalletTheme(
+fun InstantDocsTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {

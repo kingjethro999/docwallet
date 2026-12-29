@@ -1,4 +1,4 @@
-package com.docwallet.app
+package com.instantdocs.app
 
 /** A saved document. Plain data with no Android types, so the search engine stays unit-testable. */
 data class DocItem(

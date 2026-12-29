@@ -18,15 +18,15 @@ val hasReleaseSigning =
         !releaseKeyPassword.isNullOrBlank()
 
 android {
-    namespace = "com.docwallet.app"
+    namespace = "com.instantdocs.app"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.docwallet.app"
+        applicationId = "com.instantdocs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 74
-        versionName = "0.7.4"
+        versionCode = 75
+        versionName = "0.7.5"
     }
 
     signingConfigs {
