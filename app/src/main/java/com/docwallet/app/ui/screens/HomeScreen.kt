@@ -193,18 +193,17 @@ fun HomeScreenContent(
                             color = colors.label,
                             modifier =
                                 Modifier
-                                    .padding(top = 2.dp, bottom = 10.dp)
+                                    .padding(top = 0.dp, bottom = 10.dp)
                                     .alpha(largeTitleAlpha)
                                     .semantics { heading() },
                         )
 
-                        AppleSearchBar(
-                            query = query,
-                            onQueryChange = onQueryChange,
-                            placeholder = "Search documents",
-                        )
-
                         if (docs.isNotEmpty()) {
+                            AppleSearchBar(
+                                query = query,
+                                onQueryChange = onQueryChange,
+                                placeholder = "Search documents",
+                            )
                             Spacer(Modifier.height(12.dp))
                             val selectedIndex = FILTER_OPTIONS.indexOf(selectedCategory).coerceAtLeast(0)
                             if (fontScale > 1.3f) {
@@ -220,9 +219,8 @@ fun HomeScreenContent(
                                     onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
                                 )
                             }
+                            Spacer(Modifier.height(AppleSpacing.sectionGap))
                         }
-
-                        Spacer(Modifier.height(AppleSpacing.sectionGap))
                     }
                 }
 
@@ -316,7 +314,7 @@ fun HomeScreenContent(
                                         )
                                     }
                                     if (index < results.lastIndex) {
-                                        AppleHairlineDivider(startIndent = 72.dp)
+                                        AppleHairlineDivider(startIndent = 70.dp)
                                     }
                                 }
                             }
