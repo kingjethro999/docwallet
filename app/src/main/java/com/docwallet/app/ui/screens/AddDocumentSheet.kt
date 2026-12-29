@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -75,12 +76,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+enum class AddLaunchMode {
+    Picker,
+    Scan,
+    Upload,
+}
+
 @Composable
 fun AddDocumentSheet(
     docs: List<DocItem>,
     store: DocStore,
     onDismiss: () -> Unit,
     onSaved: (DocItem, List<DocItem>) -> Unit,
+    initialMode: AddLaunchMode = AddLaunchMode.Picker,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -95,6 +103,7 @@ fun AddDocumentSheet(
     var ocrTextState by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var autoLaunched by remember(initialMode) { mutableStateOf(false) }
 
     val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
 
@@ -134,6 +143,9 @@ fun AddDocumentSheet(
             val f = pendingFile
             if (success && f != null && f.exists() && f.length() > 0) {
                 processPending(f, "image/jpeg", "scan")
+            } else if (initialMode == AddLaunchMode.Scan) {
+                pendingFile = null
+                onDismiss()
             }
         }
 
@@ -173,8 +185,26 @@ fun AddDocumentSheet(
                         error = "Could not read that file."
                     }
                 }
+            } else if (initialMode == AddLaunchMode.Upload) {
+                onDismiss()
             }
         }
+
+    LaunchedEffect(initialMode) {
+        if (!autoLaunched) {
+            when (initialMode) {
+                AddLaunchMode.Scan -> {
+                    autoLaunched = true
+                    launchCamera()
+                }
+                AddLaunchMode.Upload -> {
+                    autoLaunched = true
+                    docLauncher.launch(arrayOf("image/*", "application/pdf"))
+                }
+                AddLaunchMode.Picker -> Unit
+            }
+        }
+    }
 
     val previewBmp by produceState<Bitmap?>(null, pendingFile?.absolutePath, pendingIsPdf) {
         val file = pendingFile
@@ -264,6 +294,8 @@ fun AddDocumentSheetContent(
     AppleSheetContainer(
         title = "Add Document",
         modifier = modifier,
+        onDismiss = onCancel,
+        dismissEnabled = !saving,
         leadingContent = {
             AppleNavTextButton(
                 label = "Cancel",
@@ -292,11 +324,11 @@ fun AddDocumentSheetContent(
         Column(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .imePadding()
                     .navigationBarsPadding()
-                    .padding(top = 20.dp, bottom = 32.dp),
+                    .padding(top = 16.dp, bottom = 24.dp),
         ) {
             if (!hasDocument) {
                 AppleInsetGroupedSection(
@@ -312,7 +344,7 @@ fun AddDocumentSheetContent(
                                 category = "Scan",
                                 size = 34.dp,
                                 prominent = true,
-                                iconOverride = AppleSymbols.Camera,
+                                iconOverride = AppleSymbols.Scanner,
                             )
                         },
                     ) {
@@ -340,7 +372,7 @@ fun AddDocumentSheetContent(
                                 category = "Upload",
                                 size = 34.dp,
                                 prominent = true,
-                                iconOverride = AppleSymbols.PhotoOnRectangle,
+                                iconOverride = AppleSymbols.DocumentUpload,
                             )
                         },
                     ) {
