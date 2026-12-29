@@ -1,6 +1,8 @@
 package com.instantdocs.app
 
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -28,7 +30,7 @@ class DocStore(
                 DocItem(
                     id = o.getString("id"),
                     title = o.getString("title"),
-                    category = o.optString("category", "Other"),
+                    category = Categories.normalize(o.optString("category", "Other")),
                     fileName = o.getString("fileName"),
                     mime = o.optString("mime", "image/jpeg"),
                     source = o.optString("source", "scan"),
@@ -133,4 +135,30 @@ class DocStore(
         persist(updated)
         return updated
     }
+}
+
+fun shareDocument(
+    context: Context,
+    store: DocStore,
+    doc: DocItem,
+): Boolean {
+    val file = store.fileFor(doc)
+    if (!file.exists()) return false
+    return runCatching {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val sendIntent =
+            Intent(Intent.ACTION_SEND).apply {
+                type = doc.mime.ifBlank { "*/*" }
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, doc.title)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        val chooser =
+            Intent.createChooser(sendIntent, "Share ${doc.title}").apply {
+                if (context.findActivity() == null) {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
+        context.startActivity(chooser)
+    }.isSuccess
 }

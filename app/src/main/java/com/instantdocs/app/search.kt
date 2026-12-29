@@ -3,8 +3,8 @@ package com.instantdocs.app
 /**
  * On-device natural-language finding over saved documents.
  *
- * People remember documents the way they'd say them ("my admission letter",
- * "the NIN slip I scanned", "receipt for that phone"), not by filename.
+ * People remember documents the way they say them ("my graduation certificate",
+ * "the employment contract I scanned", "tuition payment receipt"), not by filename.
  * This engine tokenises the query, expands synonyms, tolerates misspellings,
  * matches against title + category + OCR-extracted content, honours loose
  * date hints ("yesterday", "last month"), and ranks by relevance then recency.
@@ -42,19 +42,39 @@ object SearchEngine {
             "licence" to setOf("license", "licence", "driving", "driver", "drivers"),
             "driver" to setOf("driver", "drivers", "driving", "license", "licence"),
             "drivers" to setOf("driver", "drivers", "driving", "license", "licence"),
-            "nin" to setOf("nin", "national", "identity", "identification"),
-            "id" to setOf("id", "identity", "identification", "national"),
-            "identity" to setOf("identity", "id", "national", "nin"),
+            "passport" to setOf("passport", "visa", "identity", "id"),
+            "visa" to setOf("visa", "passport", "identity", "permit"),
+            "nin" to setOf("nin", "national", "identity", "identification", "id"),
+            "id" to setOf("id", "identity", "identification", "national", "passport"),
+            "identity" to setOf("identity", "id", "national", "passport", "birth", "nin"),
             "identification" to setOf("identification", "identity", "id", "national"),
-            "national" to setOf("national", "identity", "nin", "id"),
-            "admission" to setOf("admission", "letter", "student", "school"),
-            "student" to setOf("student", "school", "admission", "university", "college"),
-            "school" to setOf("school", "student", "admission", "university", "college"),
-            "letter" to setOf("letter", "admission"),
-            "receipt" to setOf("receipt", "payment", "paid", "invoice", "proof"),
-            "payment" to setOf("payment", "receipt", "paid", "proof"),
-            "paid" to setOf("paid", "payment", "receipt"),
-            "invoice" to setOf("invoice", "receipt", "payment"),
+            "national" to setOf("national", "identity", "id", "nin"),
+            "diploma" to setOf("diploma", "degree", "graduation", "certificate", "education"),
+            "degree" to setOf("degree", "diploma", "graduation", "certificate", "education"),
+            "graduation" to setOf("graduation", "degree", "diploma", "certificate", "education"),
+            "certificate" to setOf("certificate", "diploma", "degree", "graduation", "accomplishment"),
+            "transcript" to setOf("transcript", "grades", "education", "university", "college"),
+            "course" to setOf("course", "registration", "enrollment", "student", "education"),
+            "registration" to setOf("registration", "course", "enrollment", "student"),
+            "admission" to setOf("admission", "letter", "student", "school", "education", "university"),
+            "education" to setOf("education", "school", "student", "university", "college", "degree"),
+            "student" to setOf("student", "school", "admission", "university", "college", "education"),
+            "school" to setOf("school", "student", "admission", "university", "college", "education"),
+            "employment" to setOf("employment", "work", "job", "offer", "contract", "letter"),
+            "contract" to setOf("contract", "agreement", "work", "employment", "deal", "acquisition"),
+            "agreement" to setOf("agreement", "contract", "deal", "acquisition", "work"),
+            "acquisition" to setOf("acquisition", "contract", "agreement", "deal", "work"),
+            "offer" to setOf("offer", "employment", "job", "letter", "work"),
+            "work" to setOf("work", "job", "employment", "contract", "agreement", "offer"),
+            "job" to setOf("job", "work", "employment", "offer", "contract"),
+            "tuition" to setOf("tuition", "fee", "exam", "receipt", "payment", "receipts"),
+            "exam" to setOf("exam", "tuition", "fee", "registration", "receipt", "education"),
+            "fee" to setOf("fee", "tuition", "payment", "receipt", "receipts", "invoice"),
+            "receipt" to setOf("receipt", "receipts", "payment", "paid", "invoice", "proof"),
+            "receipts" to setOf("receipt", "receipts", "payment", "paid", "invoice", "proof"),
+            "payment" to setOf("payment", "receipt", "receipts", "paid", "proof", "tuition", "fee"),
+            "paid" to setOf("paid", "payment", "receipt", "receipts"),
+            "invoice" to setOf("invoice", "receipt", "receipts", "payment", "billing"),
         )
 
     fun tokenize(text: String): List<String> =

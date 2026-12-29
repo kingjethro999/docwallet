@@ -28,61 +28,97 @@ class SearchEngineTest {
 
     private val docs =
         listOf(
-            doc("Admission Letter", "School", now - 40 * day, ocr = "University of Lagos admission letter offer"),
-            doc("Driver's License", "Identity", now - 200 * day, ocr = "Federal Republic driving licence"),
-            doc("NIN Slip", "Identity", now - 5 * day, ocr = "National Identity Number slip"),
-            doc("Phone Receipt", "Receipt", now - 2 * day, ocr = "Samsung phone payment total 450000"),
+            doc(
+                "Graduation Certificate",
+                "Education",
+                now - 40 * day,
+                ocr = "Bachelor of Science graduation diploma university",
+            ),
+            doc(
+                "Employment Contract",
+                "Work",
+                now - 20 * day,
+                ocr = "Offer of employment agreement and compensation terms",
+            ),
+            doc(
+                "Passport Copy",
+                "Identity",
+                now - 5 * day,
+                ocr = "International passport identity travel document",
+            ),
+            doc(
+                "Tuition Fee Receipt",
+                "Receipts",
+                now - 2 * day,
+                ocr = "University tuition payment paid total amount 2400",
+            ),
+            doc(
+                "Course Registration",
+                "Education",
+                now - 1 * day,
+                ocr = "Fall semester student enrollment and exam registration",
+            ),
         )
 
     @Test
-    fun naturalPhrasingFindsAdmissionLetter() {
-        val r = SearchEngine.search(docs, "my admission letter for school", now)
-        assertEquals("Admission Letter", r.first().title)
+    fun naturalPhrasingFindsGraduationCertificate() {
+        val r = SearchEngine.search(docs, "my graduation diploma", now)
+        assertEquals("Graduation Certificate", r.first().title)
     }
 
     @Test
-    fun synonymsAndMisspellingsFindLicense() {
-        val r = SearchEngine.search(docs, "drivers licence", now)
-        assertEquals("Driver's License", r.first().title)
+    fun synonymsFindEmploymentContract() {
+        val r = SearchEngine.search(docs, "job agreement", now)
+        assertEquals("Employment Contract", r.first().title)
     }
 
     @Test
-    fun ninjaSlipTypoStillFindsNin() {
-        // loose memory: abbreviation + close misspelling
-        val r = SearchEngine.search(docs, "nin slip", now)
-        assertTrue(r.any { it.title == "NIN Slip" })
-        assertEquals("NIN Slip", r.first().title)
+    fun identitySearchFindsPassport() {
+        val r = SearchEngine.search(docs, "passport id", now)
+        assertTrue(r.any { it.title == "Passport Copy" })
+        assertEquals("Passport Copy", r.first().title)
     }
 
     @Test
     fun ocrContentFindsReceiptByWhatItWasFor() {
-        val r = SearchEngine.search(docs, "receipt for the phone payment", now)
-        assertEquals("Phone Receipt", r.first().title)
+        val r = SearchEngine.search(docs, "receipt for the tuition payment", now)
+        assertEquals("Tuition Fee Receipt", r.first().title)
     }
 
     @Test
     fun dateHintBoostsRecentMatches() {
-        val r = SearchEngine.search(docs, "identity yesterday", now)
-        // NIN slip saved 5 days ago still wins on title/category; just ensure no crash and ranked first among Identity
+        val r = SearchEngine.search(docs, "registration yesterday", now)
         assertTrue(r.isNotEmpty())
+        assertEquals("Course Registration", r.first().title)
     }
 
     @Test
     fun emptyQueryOrdersByRecentlyShown() {
         val shown =
             docs.map {
-                if (it.title == "NIN Slip") it.copy(lastShownAt = now, showCount = 3) else it
+                if (it.title == "Passport Copy") it.copy(lastShownAt = now, showCount = 3) else it
             }
         val r = SearchEngine.search(shown, "", now)
-        assertEquals("NIN Slip", r.first().title)
+        assertEquals("Passport Copy", r.first().title)
     }
 
     @Test
-    fun classifyHeuristics() {
-        assertEquals("School", Categories.classify("Admission letter from the university"))
-        assertEquals("Identity", Categories.classify("National Identity Management Commission NIN slip"))
+    fun classifyHeuristicsCoverGlobalCategories() {
+        assertEquals("Education", Categories.classify("Admission letter from the university"))
+        assertEquals("Education", Categories.classify("High school graduation diploma"))
+        assertEquals("Work", Categories.classify("Employment contract and offer letter"))
+        assertEquals("Work", Categories.classify("Company acquisition agreement"))
+        assertEquals("Identity", Categories.classify("International passport identity card"))
         assertEquals("Identity", Categories.classify("Driver's license"))
-        assertEquals("Receipt", Categories.classify("Payment receipt total paid"))
+        assertEquals("Receipts", Categories.classify("Exam fee payment receipt total paid"))
         assertEquals("Other", Categories.classify("Gym membership card"))
+    }
+
+    @Test
+    fun normalizeMigratesLegacyCategories() {
+        assertEquals("Education", Categories.normalize("School"))
+        assertEquals("Receipts", Categories.normalize("Receipt"))
+        assertEquals("Work", Categories.normalize("Work"))
+        assertEquals("Other", Categories.normalize("Unknown"))
     }
 }

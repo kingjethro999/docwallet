@@ -15,26 +15,82 @@ data class DocItem(
 )
 
 object Categories {
-    val ALL = listOf("Identity", "School", "Receipt", "Other")
+    val ALL = listOf("Identity", "Education", "Work", "Receipts", "Other")
+
+    /** Maps legacy category names to the current global taxonomy. */
+    fun normalize(category: String): String =
+        when (category.trim()) {
+            "School" -> "Education"
+            "Receipt" -> "Receipts"
+            in ALL -> category.trim()
+            else -> "Other"
+        }
 
     /** Heuristic category from whatever text we have (title + OCR). */
     fun classify(text: String): String {
         val t = text.lowercase()
         return when {
-            containsAny(t, "admission", "student", "university", "college", "school letter", "matric") -> "School"
-            containsAny(t, "receipt", "payment", "paid", "total amount", "invoice") -> "Receipt"
             containsAny(
                 t,
+                "admission",
+                "student",
+                "university",
+                "college",
+                "school",
+                "diploma",
+                "degree",
+                "graduation",
+                "transcript",
+                "course registration",
+                "enrollment",
+                "exam",
+                "certificate of completion",
+                "high school",
+                "matric",
+            ) -> "Education"
+            containsAny(
+                t,
+                "employment",
+                "offer letter",
+                "contract",
+                "agreement",
+                "acquisition",
+                "appointment",
+                "promotion",
+                "resume",
+                "work permit",
+                "nda",
+                "employer",
+                "payroll",
+                "company",
+            ) -> "Work"
+            containsAny(
+                t,
+                "receipt",
+                "payment",
+                "paid",
+                "total amount",
+                "invoice",
+                "tuition",
+                "fee",
+                "billing",
+                "transaction",
+                "warranty",
+            ) -> "Receipts"
+            containsAny(
+                t,
+                "passport",
+                "visa",
                 "driver's license",
                 "drivers license",
                 "driving licence",
                 "driver licence",
                 "national identity",
-                "nin",
                 "national identification",
-                "voter",
-                "passport",
                 "identity card",
+                "birth certificate",
+                "voter",
+                "nin",
             ) -> "Identity"
             else -> "Other"
         }
