@@ -1,6 +1,6 @@
 package com.docwallet.app
 
-/** A saved document. Plain data only — no Android types — so the search engine stays unit-testable. */
+/** A saved document. Plain data with no Android types, so the search engine stays unit-testable. */
 data class DocItem(
     val id: String,
     var title: String,

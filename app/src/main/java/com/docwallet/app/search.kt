@@ -67,7 +67,7 @@ object SearchEngine {
     /**
      * Results for [query]. Empty query = "ready fast" order:
      * most recently shown first, then most frequently shown, then newest.
-     * Runs synchronously over the in-memory index — no debounce delay needed.
+     * Runs synchronously over the in-memory index, with no debounce delay.
      */
     fun search(
         docs: List<DocItem>,
