@@ -53,13 +53,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.instantdocs.app.CameraPermissionStatus
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
+import com.instantdocs.app.PermissionStatus
 import com.instantdocs.app.ocrText
 import com.instantdocs.app.previewBitmap
-import com.instantdocs.app.rememberCameraPermissionController
+import com.instantdocs.app.rememberAppPermissionsController
 import com.instantdocs.app.suggestTitle
 import com.instantdocs.app.ui.components.AppleActivityIndicator
 import com.instantdocs.app.ui.components.AppleCategoryBadge
@@ -108,6 +108,7 @@ fun AddDocumentSheet(
     var error by remember { mutableStateOf<String?>(null) }
     var showSettingsAction by remember { mutableStateOf(false) }
     var pendingScanAfterSettings by remember { mutableStateOf(false) }
+    var pendingUploadAfterPermission by remember { mutableStateOf(false) }
     var autoLaunched by remember(initialMode) { mutableStateOf(false) }
 
     val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
@@ -169,56 +170,6 @@ fun AddDocumentSheet(
         }
     }
 
-    val cameraPermission =
-        rememberCameraPermissionController(
-            onPermissionResult = { granted, status ->
-                if (granted) {
-                    launchCameraInternal()
-                } else {
-                    showSettingsAction = true
-                    error =
-                        if (status == CameraPermissionStatus.PermanentlyDenied) {
-                            "Camera access is turned off in Android Settings. " +
-                                "Open Settings to allow scanning, or import a photo or PDF."
-                        } else {
-                            "Camera permission is needed to scan documents. " +
-                                "Allow it or import a photo or PDF."
-                        }
-                }
-            },
-            onReturnedFromSettings = { granted ->
-                if (granted) {
-                    error = null
-                    showSettingsAction = false
-                    if (pendingScanAfterSettings) {
-                        pendingScanAfterSettings = false
-                        launchCameraInternal()
-                    }
-                }
-            },
-        )
-
-    LaunchedEffect(cameraPermission.isGranted) {
-        if (cameraPermission.isGranted && showSettingsAction) {
-            error = null
-            showSettingsAction = false
-        }
-    }
-
-    fun launchCamera() {
-        cameraPermission.refresh()
-        when (cameraPermission.status) {
-            CameraPermissionStatus.Granted -> launchCameraInternal()
-            CameraPermissionStatus.PermanentlyDenied -> {
-                showSettingsAction = true
-                error =
-                    "Camera access is turned off in Android Settings. " +
-                    "Open Settings to allow scanning, or import a photo or PDF."
-            }
-            CameraPermissionStatus.CanRequest -> cameraPermission.requestOrOpenSettings()
-        }
-    }
-
     val docLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
@@ -253,6 +204,73 @@ fun AddDocumentSheet(
             }
         }
 
+    val permissions =
+        rememberAppPermissionsController(
+            onCameraResult = { granted, status ->
+                if (granted) {
+                    launchCameraInternal()
+                } else {
+                    showSettingsAction = true
+                    error =
+                        if (status == PermissionStatus.PermanentlyDenied) {
+                            "Camera access is turned off in Android Settings. " +
+                                "Open Settings to allow scanning, or import a photo or PDF."
+                        } else {
+                            "Camera permission is needed to scan documents. " +
+                                "Allow it or import a photo or PDF."
+                        }
+                }
+            },
+            onFilesResult = { _, _ ->
+                if (pendingUploadAfterPermission) {
+                    pendingUploadAfterPermission = false
+                    docLauncher.launch(arrayOf("image/*", "application/pdf"))
+                }
+            },
+            onReturnedFromSettings = { cameraGranted, _ ->
+                if (cameraGranted) {
+                    error = null
+                    showSettingsAction = false
+                    if (pendingScanAfterSettings) {
+                        pendingScanAfterSettings = false
+                        launchCameraInternal()
+                    }
+                }
+            },
+        )
+
+    LaunchedEffect(permissions.isCameraGranted) {
+        if (permissions.isCameraGranted && showSettingsAction) {
+            error = null
+            showSettingsAction = false
+        }
+    }
+
+    fun launchCamera() {
+        when (permissions.refreshCamera()) {
+            PermissionStatus.Granted -> launchCameraInternal()
+            PermissionStatus.PermanentlyDenied -> {
+                showSettingsAction = true
+                error =
+                    "Camera access is turned off in Android Settings. " +
+                    "Open Settings to allow scanning, or import a photo or PDF."
+            }
+            PermissionStatus.Limited,
+            PermissionStatus.CanRequest,
+            -> permissions.requestCamera()
+        }
+    }
+
+    fun launchDocumentPicker() {
+        val currentFiles = permissions.refreshFiles()
+        if (currentFiles == PermissionStatus.CanRequest) {
+            pendingUploadAfterPermission = true
+            permissions.requestFiles()
+        } else {
+            docLauncher.launch(arrayOf("image/*", "application/pdf"))
+        }
+    }
+
     LaunchedEffect(initialMode) {
         if (!autoLaunched) {
             when (initialMode) {
@@ -262,7 +280,7 @@ fun AddDocumentSheet(
                 }
                 AddLaunchMode.Upload -> {
                     autoLaunched = true
-                    docLauncher.launch(arrayOf("image/*", "application/pdf"))
+                    launchDocumentPicker()
                 }
                 AddLaunchMode.Picker -> Unit
             }
@@ -295,12 +313,12 @@ fun AddDocumentSheet(
         showSettingsAction = showSettingsAction,
         onOpenSettings = {
             pendingScanAfterSettings = true
-            cameraPermission.openSettings()
+            permissions.openSettings()
         },
         onTitleChange = { title = it },
         onCategoryChange = { category = it },
         onScanClick = { launchCamera() },
-        onUploadClick = { docLauncher.launch(arrayOf("image/*", "application/pdf")) },
+        onUploadClick = { launchDocumentPicker() },
         onReplaceClick = {
             pendingFile = null
             ocrTextState = ""

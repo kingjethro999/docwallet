@@ -44,13 +44,13 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.instantdocs.app.CameraPermissionStatus
 import com.instantdocs.app.Categories
 import com.instantdocs.app.OnboardingData
 import com.instantdocs.app.OnboardingStep
+import com.instantdocs.app.PermissionStatus
 import com.instantdocs.app.nextOnboardingStep
 import com.instantdocs.app.previousOnboardingStep
-import com.instantdocs.app.rememberCameraPermissionController
+import com.instantdocs.app.rememberAppPermissionsController
 import com.instantdocs.app.ui.components.AppleCategoryBadge
 import com.instantdocs.app.ui.components.AppleHairlineDivider
 import com.instantdocs.app.ui.components.AppleInlineBanner
@@ -85,34 +85,40 @@ fun OnboardingSheet(
     var step by remember { mutableStateOf(initialStep) }
     var selectedCategories by remember { mutableStateOf(initialData.preferredCategories) }
     var preferredInput by remember { mutableStateOf(initialData.preferredInput) }
-    var cameraDeniedHint by remember { mutableStateOf(false) }
-    var autoPromptedCamera by remember { mutableStateOf(false) }
+    var permissionDeniedHint by remember { mutableStateOf(false) }
+    var autoPromptedPermissions by remember { mutableStateOf(false) }
     var wantTour by remember { mutableStateOf(true) }
 
-    val cameraPermission =
-        rememberCameraPermissionController(
-            onPermissionResult = { granted, _ ->
-                cameraDeniedHint = !granted
+    val permissions =
+        rememberAppPermissionsController(
+            onCameraResult = { granted, _ ->
+                if (!granted) permissionDeniedHint = true
             },
-            onReturnedFromSettings = { granted ->
-                if (granted) cameraDeniedHint = false
+            onFilesResult = { granted, _ ->
+                if (!granted) permissionDeniedHint = true
+            },
+            onReturnedFromSettings = { cameraGranted, filesGranted ->
+                if (cameraGranted && filesGranted) permissionDeniedHint = false
             },
         )
 
-    LaunchedEffect(cameraPermission.isGranted) {
-        if (cameraPermission.isGranted) {
-            cameraDeniedHint = false
+    LaunchedEffect(permissions.isCameraGranted, permissions.isFilesGranted) {
+        if (permissions.isCameraGranted && permissions.isFilesGranted) {
+            permissionDeniedHint = false
         }
     }
 
     LaunchedEffect(step) {
         if (
             step == OnboardingStep.SurveySetup &&
-            !autoPromptedCamera &&
-            cameraPermission.status == CameraPermissionStatus.CanRequest
+            !autoPromptedPermissions &&
+            (
+                permissions.cameraStatus == PermissionStatus.CanRequest ||
+                    permissions.filesStatus == PermissionStatus.CanRequest
+            )
         ) {
-            autoPromptedCamera = true
-            cameraPermission.requestOrOpenSettings()
+            autoPromptedPermissions = true
+            permissions.requestAllMissing()
         }
     }
 
@@ -128,8 +134,10 @@ fun OnboardingSheet(
         step = step,
         selectedCategories = selectedCategories,
         preferredInput = preferredInput,
-        cameraGranted = cameraPermission.isGranted,
-        cameraDeniedHint = cameraDeniedHint,
+        cameraGranted = permissions.isCameraGranted,
+        cameraDeniedHint = permissionDeniedHint && (!permissions.isCameraGranted || !permissions.isFilesGranted),
+        filesGranted = permissions.isFilesGranted,
+        filesLimited = permissions.isFilesLimited,
         wantTour = wantTour,
         onToggleCategory = { cat ->
             selectedCategories =
@@ -142,12 +150,19 @@ fun OnboardingSheet(
         onSelectInput = { preferredInput = it },
         onToggleCamera = { enable ->
             if (enable) {
-                cameraPermission.requestOrOpenSettings()
+                permissions.requestCamera()
             } else {
-                cameraPermission.openSettings()
+                permissions.openSettings()
             }
         },
-        onOpenSettings = { cameraPermission.openSettings() },
+        onToggleFiles = { enable ->
+            if (enable) {
+                permissions.requestFiles()
+            } else {
+                permissions.openSettings()
+            }
+        },
+        onOpenSettings = { permissions.openSettings() },
         onToggleTour = { wantTour = it },
         onBack = { step = previousOnboardingStep(step) },
         onNext = {
@@ -178,6 +193,9 @@ fun OnboardingSheetContent(
     onNext: () -> Unit,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
+    filesGranted: Boolean = false,
+    filesLimited: Boolean = false,
+    onToggleFiles: (Boolean) -> Unit = {},
 ) {
     val reduceMotion = AppleTheme.reduceMotion
     val isWelcome = step == OnboardingStep.Welcome
@@ -238,9 +256,12 @@ fun OnboardingSheetContent(
                     OnboardingStep.SurveySetup ->
                         SurveySetupBody(
                             cameraGranted = cameraGranted,
+                            filesGranted = filesGranted,
+                            filesLimited = filesLimited,
                             cameraDeniedHint = cameraDeniedHint,
                             wantTour = wantTour,
                             onToggleCamera = onToggleCamera,
+                            onToggleFiles = onToggleFiles,
                             onOpenSettings = onOpenSettings,
                             onToggleTour = onToggleTour,
                         )
@@ -547,9 +568,12 @@ private fun SurveyInputBody(
 @Composable
 private fun SurveySetupBody(
     cameraGranted: Boolean,
+    filesGranted: Boolean,
+    filesLimited: Boolean,
     cameraDeniedHint: Boolean,
     wantTour: Boolean,
     onToggleCamera: (Boolean) -> Unit,
+    onToggleFiles: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onToggleTour: (Boolean) -> Unit,
 ) {
@@ -566,13 +590,13 @@ private fun SurveySetupBody(
         SurveyStepHeader(
             stepNumber = 3,
             totalSteps = 3,
-            title = "Camera & quick tour",
-            description = "Allow camera access for scanning and optionally take a short tour.",
+            title = "Permissions & quick tour",
+            description = "Allow camera and photo access so scanning and importing work smoothly.",
         )
 
         AppleInsetGroupedSection(
             header = "Permissions",
-            footer = "Camera access is only used when you tap Scan. You can also import photos and PDFs anytime.",
+            footer = "Files stay private on this device. You can manage access anytime in Settings.",
         ) {
             AppleListRow(
                 onClick = { onToggleCamera(!cameraGranted) },
@@ -591,17 +615,45 @@ private fun SurveySetupBody(
                 Text(text = "Camera Access", style = typography.body, color = colors.label)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (cameraGranted) "Allowed" else "Needed to scan paper documents",
+                    text = if (cameraGranted) "Allowed" else "Scan physical documents and receipts",
+                    style = typography.footnote,
+                    color = colors.secondaryLabel,
+                )
+            }
+            AppleHairlineDivider(startIndent = 58.dp)
+            AppleListRow(
+                onClick = { onToggleFiles(!filesGranted) },
+                verticalPadding = 10.dp,
+                leading = {
+                    AppleCategoryBadge(category = "Files", size = 30.dp, iconOverride = AppleSymbols.PhotoOnRectangle)
+                },
+                trailing = {
+                    AppleToggle(
+                        checked = filesGranted,
+                        onCheckedChange = onToggleFiles,
+                        contentDescription = "Photos and files access",
+                    )
+                },
+            ) {
+                Text(text = "Photos & Files Access", style = typography.body, color = colors.label)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text =
+                        when {
+                            filesLimited -> "Selected Photos"
+                            filesGranted -> "Allowed"
+                            else -> "Import images and files from your device"
+                        },
                     style = typography.footnote,
                     color = colors.secondaryLabel,
                 )
             }
         }
 
-        if (cameraDeniedHint && !cameraGranted) {
+        if (cameraDeniedHint && (!cameraGranted || !filesGranted)) {
             Spacer(Modifier.height(12.dp))
             AppleInlineBanner(
-                text = "Camera permission is currently off. Enable it in Settings to scan.",
+                text = "One or more permissions are off. Open Settings to enable them anytime.",
                 icon = AppleSymbols.ExclamationTriangle,
                 isError = true,
                 modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),

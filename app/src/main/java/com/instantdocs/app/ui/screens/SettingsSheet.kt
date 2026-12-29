@@ -13,8 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.instantdocs.app.CameraPermissionStatus
-import com.instantdocs.app.rememberCameraPermissionController
+import com.instantdocs.app.PermissionStatus
+import com.instantdocs.app.rememberAppPermissionsController
 import com.instantdocs.app.ui.components.AppleCategoryBadge
 import com.instantdocs.app.ui.components.AppleHairlineDivider
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
@@ -31,18 +31,28 @@ fun SettingsSheet(
     onReplayTour: () -> Unit,
     onReplayOnboarding: () -> Unit,
 ) {
-    val cameraPermission = rememberCameraPermissionController()
+    val permissions = rememberAppPermissionsController()
 
     BackHandler(onBack = onDismiss)
 
     SettingsSheetContent(
-        cameraGranted = cameraPermission.isGranted,
-        cameraPermanentlyDenied = cameraPermission.status == CameraPermissionStatus.PermanentlyDenied,
+        cameraGranted = permissions.isCameraGranted,
+        cameraPermanentlyDenied = permissions.cameraStatus == PermissionStatus.PermanentlyDenied,
         onCameraClick = {
-            if (cameraPermission.isGranted) {
-                cameraPermission.openSettings()
+            if (permissions.isCameraGranted) {
+                permissions.openSettings()
             } else {
-                cameraPermission.requestOrOpenSettings()
+                permissions.requestCamera()
+            }
+        },
+        filesGranted = permissions.isFilesGranted,
+        filesLimited = permissions.isFilesLimited,
+        filesPermanentlyDenied = permissions.filesStatus == PermissionStatus.PermanentlyDenied,
+        onFilesClick = {
+            if (permissions.isFilesGranted) {
+                permissions.openSettings()
+            } else {
+                permissions.requestFiles()
             }
         },
         onReplayTour = onReplayTour,
@@ -60,6 +70,10 @@ fun SettingsSheetContent(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     cameraPermanentlyDenied: Boolean = false,
+    filesGranted: Boolean = false,
+    filesLimited: Boolean = false,
+    filesPermanentlyDenied: Boolean = false,
+    onFilesClick: () -> Unit = {},
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
@@ -106,6 +120,34 @@ fun SettingsSheetContent(
                     },
                 ) {
                     Text(text = "Camera Access", style = typography.body, color = colors.label)
+                }
+                AppleHairlineDivider(startIndent = 58.dp)
+                AppleListRow(
+                    onClick = onFilesClick,
+                    showChevron = true,
+                    verticalPadding = 12.dp,
+                    leading = {
+                        AppleCategoryBadge(
+                            category = "Files",
+                            size = 30.dp,
+                            iconOverride = AppleSymbols.PhotoOnRectangle,
+                        )
+                    },
+                    trailing = {
+                        Text(
+                            text =
+                                when {
+                                    filesLimited -> "Selected Photos"
+                                    filesGranted -> "Allowed"
+                                    filesPermanentlyDenied -> "Open Settings"
+                                    else -> "Not Allowed"
+                                },
+                            style = typography.subheadline,
+                            color = colors.secondaryLabel,
+                        )
+                    },
+                ) {
+                    Text(text = "Photos & Files Access", style = typography.body, color = colors.label)
                 }
             }
 
