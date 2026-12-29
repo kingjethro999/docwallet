@@ -16,10 +16,14 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.instantdocs.app.DocItem
+import com.instantdocs.app.OnboardingStep
 import com.instantdocs.app.ui.components.AppleAlertAction
 import com.instantdocs.app.ui.components.AppleAlertDialog
 import com.instantdocs.app.ui.screens.AddDocumentSheetContent
 import com.instantdocs.app.ui.screens.HomeScreenContent
+import com.instantdocs.app.ui.screens.OnboardingSheetContent
+import com.instantdocs.app.ui.screens.SettingsSheetContent
+import com.instantdocs.app.ui.screens.SplashScreen
 import com.instantdocs.app.ui.screens.ViewerScreenContent
 import com.instantdocs.app.ui.theme.AppleTheme
 
@@ -481,6 +485,170 @@ fun AlertAndSheetLightPreview() {
                 ),
             onDismissRequest = {},
         )
+    }
+}
+
+@Preview(name = "Splash Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun SplashLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        SplashScreen(animateEntrance = false)
+    }
+}
+
+@Preview(name = "Splash Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SplashDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        SplashScreen(animateEntrance = false)
+    }
+}
+
+@Preview(name = "Onboarding Welcome Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun OnboardingWelcomeLightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = emptyList(),
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                OnboardingSheetContent(
+                    step = OnboardingStep.Welcome,
+                    selectedCategories = emptySet(),
+                    preferredInput = "both",
+                    cameraGranted = false,
+                    cameraDeniedHint = false,
+                    wantTour = true,
+                    onToggleCategory = {},
+                    onSelectInput = {},
+                    onToggleCamera = {},
+                    onOpenSettings = {},
+                    onToggleTour = {},
+                    onBack = {},
+                    onNext = {},
+                    onSkip = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Onboarding Survey Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun OnboardingSurveyDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = emptyList(),
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                OnboardingSheetContent(
+                    step = OnboardingStep.SurveyCategories,
+                    selectedCategories = setOf("Identity", "School"),
+                    preferredInput = "both",
+                    cameraGranted = false,
+                    cameraDeniedHint = false,
+                    wantTour = true,
+                    onToggleCategory = {},
+                    onSelectInput = {},
+                    onToggleCamera = {},
+                    onOpenSettings = {},
+                    onToggleTour = {},
+                    onBack = {},
+                    onNext = {},
+                    onSkip = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(name = "Tour Step 1 Light", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_NO)
+@Composable
+fun TourStep1LightPreview() {
+    AppleTheme(darkTheme = false, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            tourStepIndex = 0,
+        )
+    }
+}
+
+@Preview(name = "Tour Step 2 Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun TourStep2DarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        HomeScreenContent(
+            docs = sampleDocs,
+            query = "",
+            selectedCategory = "All",
+            onQueryChange = {},
+            onCategoryChange = {},
+            onAdd = {},
+            onOpen = {},
+            tourStepIndex = 1,
+        )
+    }
+}
+
+@Preview(name = "Settings Dark", widthDp = 393, heightDp = 852, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun SettingsDarkPreview() {
+    AppleTheme(darkTheme = true, reduceMotion = true) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize().blur(14.dp)) {
+                HomeScreenContent(
+                    docs = sampleDocs,
+                    query = "",
+                    selectedCategory = "All",
+                    onQueryChange = {},
+                    onCategoryChange = {},
+                    onAdd = {},
+                    onOpen = {},
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize().background(AppleTheme.colors.scrim),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                SettingsSheetContent(
+                    cameraGranted = true,
+                    onCameraClick = {},
+                    onReplayTour = {},
+                    onReplayOnboarding = {},
+                    onDismiss = {},
+                )
+            }
+        }
     }
 }
 
