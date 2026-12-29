@@ -560,10 +560,10 @@ fun HomeScreenContent(
             )
         }
 
-        if (tourActive && tourStepIndex != null) {
+        tourStepIndex?.takeIf { it in AppTour.steps.indices }?.let { activeIndex ->
             AppleTourOverlay(
                 steps = AppTour.steps,
-                currentStepIndex = tourStepIndex,
+                currentStepIndex = activeIndex,
                 targetBounds = targetBounds,
                 onNext = onTourNext,
                 onPrevious = onTourPrevious,

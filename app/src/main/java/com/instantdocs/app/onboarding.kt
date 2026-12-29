@@ -24,13 +24,17 @@ object AppTour {
             TourStep(
                 target = TourTarget.Fab,
                 title = "Add or Quick-Scan",
-                body = "Tap + New to scan or import a document. Long press anytime for instant Scan and Upload shortcuts.",
+                body =
+                    "Tap + New to scan or import a document. " +
+                        "Long press anytime for instant Scan and Upload shortcuts.",
                 icon = AppleSymbols.Scanner,
             ),
             TourStep(
                 target = TourTarget.SearchBar,
                 title = "Search by What It Says",
-                body = "Type plain words like admission letter or NIN slip. Offline OCR searches inside every saved file.",
+                body =
+                    "Type plain words like admission letter or NIN slip. " +
+                        "Offline OCR searches inside every saved file.",
                 icon = AppleSymbols.MagnifyingGlass,
             ),
             TourStep(
