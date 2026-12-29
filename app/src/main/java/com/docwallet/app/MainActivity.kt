@@ -77,12 +77,12 @@ private fun App() {
     val reduceMotion = AppleTheme.reduceMotion
     val bgScale by animateFloatAsState(
         targetValue = if (showAddSheet && !reduceMotion) 0.97f else 1f,
-        animationSpec = AppleMotion.sheetSpring(),
+        animationSpec = AppleMotion.standardSpring(),
         label = "sheetBgScale",
     )
     val bgCorner by animateDpAsState(
         targetValue = if (showAddSheet && !reduceMotion) 14.dp else 0.dp,
-        animationSpec = AppleMotion.sheetSpring(),
+        animationSpec = AppleMotion.standardSpring(),
         label = "sheetBgCorner",
     )
     val bgBlur by animateDpAsState(
@@ -104,8 +104,8 @@ private fun App() {
                     .graphicsLayer {
                         scaleX = bgScale
                         scaleY = bgScale
-                    }.clip(RoundedCornerShape(bgCorner))
-                    .blur(bgBlur)
+                    }.clip(RoundedCornerShape(bgCorner.coerceAtLeast(0.dp)))
+                    .blur(bgBlur.coerceAtLeast(0.dp))
                     .background(AppleTheme.colors.systemGroupedBackground),
         ) {
             AnimatedContent(
