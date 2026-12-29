@@ -5,12 +5,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -87,48 +85,45 @@ fun SplashScreen(
                 .fillMaxSize()
                 .background(colors.systemBackground)
                 .semantics { contentDescription = "Instant Docs" },
-        contentAlignment = Alignment.Center,
     ) {
-        Column(
+        Box(
             modifier =
-                Modifier.graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                    this.alpha = alpha
-                },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                Modifier
+                    .align(Alignment.Center)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        this.alpha = alpha
+                    }.size(96.dp)
+                    .shadow(elevation = 8.dp, shape = SplashIconShape, clip = false)
+                    .clip(SplashIconShape)
+                    .background(SplashIconBackground)
+                    .border(AppleSpacing.hairline, colors.separator, SplashIconShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(96.dp)
-                        .shadow(elevation = 8.dp, shape = SplashIconShape, clip = false)
-                        .clip(SplashIconShape)
-                        .background(SplashIconBackground)
-                        .border(AppleSpacing.hairline, colors.separator, SplashIconShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = "Instant Docs icon",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-
-            Spacer(Modifier.height(20.dp))
-
-            Text(
-                text = wordmark,
-                style =
-                    typography.title1.copy(
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp,
-                    ),
-                maxLines = 1,
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = "Instant Docs icon",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
             )
         }
+
+        Text(
+            text = wordmark,
+            style =
+                typography.title1.copy(
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.5).sp,
+                ),
+            maxLines = 1,
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 44.dp)
+                    .graphicsLayer { this.alpha = alpha },
+        )
     }
 }
