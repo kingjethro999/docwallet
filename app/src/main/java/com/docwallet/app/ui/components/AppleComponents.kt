@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -151,52 +152,65 @@ fun AppleNavigationBar(
                 .background(bgColor)
                 .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier),
     ) {
-        val barHeight = if (subtitle.isNullOrBlank()) AppleSpacing.navBarHeight else 50.dp
-        Box(
+        val barHeight = if (subtitle.isNullOrBlank()) AppleSpacing.navBarHeight else 52.dp
+        Layout(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(barHeight)
-                    .padding(horizontal = AppleSpacing.compactGap),
-        ) {
-            Row(
-                modifier = Modifier.align(Alignment.CenterStart),
-                verticalAlignment = Alignment.CenterVertically,
-                content = leadingContent,
-            )
-
-            Column(
-                modifier =
-                    Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 84.dp)
-                        .alpha(titleAlpha),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = title,
-                    style = typography.headline,
-                    color = colors.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
+                    .padding(horizontal = 6.dp),
+            content = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = leadingContent,
                 )
-                if (!subtitle.isNullOrBlank()) {
+                Column(
+                    modifier = Modifier.alpha(titleAlpha),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Text(
-                        text = subtitle,
-                        style = typography.caption2,
-                        color = colors.secondaryLabel,
+                        text = title,
+                        style = typography.headline,
+                        color = colors.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() },
                     )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = typography.caption2,
+                            color = colors.secondaryLabel,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = trailingContent,
+                )
+            },
+        ) { measurables, constraints ->
+            val gap = 8.dp.roundToPx()
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val leading = measurables[0].measure(loose)
+            val trailing = measurables[2].measure(loose)
+            val centerMaxW = (constraints.maxWidth - leading.width - trailing.width - gap * 2).coerceAtLeast(0)
+            val center = measurables[1].measure(loose.copy(maxWidth = centerMaxW))
 
-            Row(
-                modifier = Modifier.align(Alignment.CenterEnd),
-                verticalAlignment = Alignment.CenterVertically,
-                content = trailingContent,
-            )
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val minCenterX = leading.width + gap
+            val maxCenterX = (width - trailing.width - gap - center.width).coerceAtLeast(minCenterX)
+            val centeredX = (width - center.width) / 2
+            val centerX = centeredX.coerceIn(minCenterX, maxCenterX)
+
+            layout(width, height) {
+                leading.placeRelative(0, (height - leading.height) / 2)
+                trailing.placeRelative(width - trailing.width, (height - trailing.height) / 2)
+                center.placeRelative(centerX, (height - center.height) / 2)
+            }
         }
         if (scrolled) {
             AppleHairlineDivider()
@@ -269,7 +283,7 @@ fun AppleNavTextButton(
                     enabled = enabled,
                     role = Role.Button,
                     onClick = onClick,
-                ).padding(horizontal = 8.dp)
+                ).padding(horizontal = 10.dp)
                 .alpha(if (pressed && enabled) 0.45f else 1f),
         contentAlignment = Alignment.Center,
     ) {
@@ -455,7 +469,18 @@ fun AppleSegmentedControl(
                     .fillMaxHeight()
                     .shadow(elevation = 1.dp, shape = AppleRadii.segmentedThumb, clip = false)
                     .clip(AppleRadii.segmentedThumb)
-                    .background(colors.segmentedThumb),
+                    .background(colors.segmentedThumb)
+                    .then(
+                        if (!AppleTheme.isDark) {
+                            Modifier.border(
+                                width = AppleSpacing.hairline,
+                                color = colors.separator,
+                                shape = AppleRadii.segmentedThumb,
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
         )
 
         Row(modifier = Modifier.fillMaxSize()) {
@@ -796,14 +821,31 @@ fun AppleAlertDialog(
         AppleElevatedSurface {
             val colors = AppleTheme.colors
             val typography = AppleTheme.typography
-            Column(
+            Box(
                 modifier =
                     Modifier
-                        .width(AppleSpacing.alertWidth)
-                        .clip(AppleRadii.alert)
-                        .background(colors.secondarySystemGroupedBackground),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                        .fillMaxSize()
+                        .background(colors.scrim)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismissRequest,
+                        ),
+                contentAlignment = Alignment.Center,
             ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .width(AppleSpacing.alertWidth)
+                            .clip(AppleRadii.alert)
+                            .background(colors.secondarySystemGroupedBackground)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -889,6 +931,7 @@ fun AppleAlertDialog(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1035,7 +1078,7 @@ fun AppleSheetContainer(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp, bottom = 2.dp),
+                        .padding(top = 8.dp, bottom = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -1215,10 +1258,10 @@ fun DocThumbnail(
     Box(
         modifier =
             modifier
-                .size(width = 44.dp, height = 56.dp)
-                .clip(AppleRadii.thumbnail)
+                .size(width = 42.dp, height = 54.dp)
+                .clip(AppleRadii.categoryBadge)
                 .background(colors.tertiarySystemFill)
-                .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.thumbnail),
+                .border(width = AppleSpacing.hairline, color = colors.separator, shape = AppleRadii.categoryBadge),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {
