@@ -2,13 +2,13 @@
 
 Instant Docs (installed Android launcher label: Docs) is an offline-first
 Android document wallet written in Kotlin and Jetpack Compose, with bundled
-Google ML Kit Text Recognition. The package ID and repository remain
-`com.docwallet.app` and `docwallet` so existing installs update in place. Users
-scan or import documents such as admission letters, ID cards, NIN slips, and
-receipts, index their text on the device, search in plain language, and open
-any file full screen. The UI follows Apple's Human Interface Guidelines (HIG) in
-Light and Dark Mode using a monochrome palette with one brand orange accent
-derived from `icon.jpg`, bundled Inter typography, and Iconsax vector icons.
+Google ML Kit Text Recognition. The Android package ID is `com.instantdocs.app`,
+while the repository remains `docwallet`. Users scan or import documents such
+as admission letters, ID cards, NIN slips, and receipts, index their text on
+the device, search in plain language, and open any file full screen. The UI
+follows Apple's Human Interface Guidelines (HIG) in Light and Dark Mode using a
+monochrome palette with one brand orange accent derived from `icon.jpg`,
+bundled Inter typography, and Iconsax vector icons.
 
 ## Versioning (every commit bumps by 0.0.1)
 
@@ -73,7 +73,7 @@ python3 scripts/bump_version.py --check
 
 ## Architecture map
 
-All app sources live under `app/src/main/java/com/docwallet/app/`:
+All app sources live under `app/src/main/java/com/instantdocs/app/`:
 
 - `model.kt`: `DocItem` data model (plain Kotlin, no Android imports) and
   `Categories` heuristic classifier.
@@ -83,10 +83,13 @@ All app sources live under `app/src/main/java/com/docwallet/app/`:
   matching, OCR text lookup, date hints, and ready-to-show ranking.
 - `ocr.kt`: sampled bitmap decoding, PDF first-page rendering, bundled offline
   ML Kit OCR, and title suggestion.
-- `theme.kt`: `DocWalletTheme` bridging system appearance and edge-to-edge bar
-  icon contrast to `AppleTheme`.
-- `MainActivity.kt`: entry point, push/pop transitions, and modal sheet
-  presentation.
+- `permissions.kt`: runtime camera permission check and app settings helper.
+- `onboarding.kt`: onboarding steps, tour targets, and persisted
+  `OnboardingPrefs`.
+- `theme.kt`: `InstantDocsTheme` bridging system appearance and edge-to-edge
+  bar icon contrast to `AppleTheme`.
+- `MainActivity.kt`: entry point, splash screen, onboarding, settings, push/pop
+  transitions, and modal sheet presentation.
 - `ui/theme/AppleTokens.kt`: iOS HIG semantic colors (Light, Dark Base, Dark
   Elevated), steady brand orange accent, bundled Inter Dynamic Type scale,
   spacing, radii, and motion springs with Reduce Motion support.
@@ -94,24 +97,35 @@ All app sources live under `app/src/main/java/com/docwallet/app/`:
   (`app/src/main/res/drawable/ic_ax_*.xml`).
 - `ui/components/AppleComponents.kt`: reusable HIG controls (navigation bar
   with zero-overlap layout, search bar, segmented control, inset grouped
-  sections, list rows, buttons, radial activity indicator, alert dialog, action
-  sheet, pull-down compact modal sheet container, expanding FAB and quick-action
-  menu, content-unavailable state, category badges, inline banners, document
+  sections, list rows, buttons, `AppleToggle`, radial activity indicator, alert
+  dialog, action sheet, pull-down compact modal sheet container, expanding FAB
+  and quick-action menu, `AppleTipPopover`, `AppleTourOverlay`,
+  content-unavailable state, category badges, inline banners, document
   thumbnail).
+- `ui/screens/SplashScreen.kt`: adaptive boot splash screen with app icon and
+  Instant Docs wordmark.
+- `ui/screens/OnboardingSheet.kt`: Welcome sheet and 3-step inset grouped
+  personalization survey.
+- `ui/screens/SettingsSheet.kt`: camera permission row, tour/onboarding replay,
+  and about section.
 - `ui/screens/HomeScreen.kt`: collapsing large title library, search, category
-  filter, inset grouped list, and expanding bottom-right `+ New` FAB with
-  long-press Scan and Upload quick actions.
-- `ui/screens/AddDocumentSheet.kt`: modal sheet for camera scan or file import,
-  offline OCR status, title field, and category picker.
+  filter, settings trigger, inset grouped list, contextual tour anchors, and
+  expanding bottom-right `+ New` FAB with long-press Scan and Upload quick
+  actions.
+- `ui/screens/AddDocumentSheet.kt`: modal sheet for camera scan (with runtime
+  permission check) or file import, offline OCR status, title field, and
+  category picker.
 - `ui/screens/ViewerScreen.kt`: Quick Look-style viewer with pinch and
   double-tap zoom, tap-to-hide chrome, info sheet, edit details sheet, action
   sheet, and delete confirmation alert.
-- `ui/previews/DocWalletPreviews.kt`: Light and Dark Mode `@Preview` suite at
+- `ui/previews/InstantDocsPreviews.kt`: Light and Dark Mode `@Preview` suite at
   393x852 logical size.
-- `app/src/test/java/com/docwallet/app/SearchEngineTest.kt`: unit tests for
+- `app/src/test/java/com/instantdocs/app/SearchEngineTest.kt`: unit tests for
   `SearchEngine` and `Categories`.
-- `app/src/test/java/com/docwallet/app/AppleDesignTokensTest.kt`: WCAG AA
+- `app/src/test/java/com/instantdocs/app/AppleDesignTokensTest.kt`: WCAG AA
   contrast and minimum font-size tests.
+- `app/src/test/java/com/instantdocs/app/OnboardingFlowTest.kt`: onboarding
+  and tour state progression tests.
 
 ## Privacy and offline rules
 

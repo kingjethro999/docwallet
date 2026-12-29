@@ -1,10 +1,10 @@
 # Instant Docs
 
-Instant Docs (launcher label: Docs) is an offline-first Android document wallet
-built for pulling up important files in seconds: an admission letter at a school
-gate, an ID card or NIN slip away from your wallet, or a payment receipt on the
-spot. The package ID and repository remain `com.docwallet.app` and `docwallet`
-so existing installs update in place.
+Instant Docs (installed Android launcher label: Docs) is an offline-first
+Android document wallet built for pulling up important files in seconds: an
+admission letter at a school gate, an ID card or NIN slip away from your
+wallet, or a payment receipt on the spot. The Android package ID is
+`com.instantdocs.app`, while the repository remains `docwallet`.
 
 Everything stays in private app storage. OCR runs on the device with bundled
 Google ML Kit Text Recognition, and search runs in memory without a network
@@ -14,6 +14,14 @@ and Dark Mode, using a monochrome palette with one orange accent taken from
 
 ## What it does
 
+- Opens with a branded adaptive boot splash screen (`Instant` adapting to Light
+  and Dark Mode, `Docs` in brand orange).
+- Walks first-time users through an optional Apple-style Welcome sheet,
+  inset-grouped personalization survey, runtime camera permission toggle, and
+  a 4-step contextual TipKit tour anchored to live controls (with `Skip`,
+  `Previous`, `Next`/`Done`, and replay from Settings).
+- Requests runtime camera permission safely before scanning and offers an `Open
+  Settings` fallback if permission is denied.
 - Scans physical documents with the camera or imports images and PDFs from a
   bottom-anchored modal sheet (pull down to dismiss, blurred background) or
   directly from the expanding bottom-right `+ New` button (shrinks to `+` on
@@ -32,30 +40,41 @@ and Dark Mode, using a monochrome palette with one orange accent taken from
 
 ## Project layout
 
-App sources live under `app/src/main/java/com/docwallet/app/`:
+App sources live under `app/src/main/java/com/instantdocs/app/`:
 
 - `model.kt`: `DocItem` model (no Android imports) and `Categories` classifier.
 - `store.kt`: `DocStore` internal file vault and JSON metadata index.
 - `search.kt`: `SearchEngine` in-memory search and ranking.
 - `ocr.kt`: sampled image decoding, PDF first-page rendering, offline ML Kit
   OCR, and title suggestion.
-- `theme.kt`: `DocWalletTheme` bridging system appearance and bar icon contrast
-  to `AppleTheme`.
-- `MainActivity.kt`: entry point, push/pop transitions, and modal sheet flow.
+- `permissions.kt`: runtime camera permission check and app settings helper.
+- `onboarding.kt`: onboarding step model, tour targets, and `OnboardingPrefs`
+  storage.
+- `theme.kt`: `InstantDocsTheme` bridging system appearance and bar icon
+  contrast to `AppleTheme`.
+- `MainActivity.kt`: entry point, splash screen, push/pop transitions,
+  onboarding, settings, and modal sheet flow.
 - `ui/theme/AppleTokens.kt`: HIG colors, steady brand orange accent, Inter
   Dynamic Type scale, spacing, radii, and motion tokens.
 - `ui/icons/AppleSymbols.kt`: bundled Iconsax vector drawable references.
-- `ui/components/AppleComponents.kt`: reusable HIG controls.
+- `ui/components/AppleComponents.kt`: reusable HIG controls including
+  `AppleToggle`, `AppleTipPopover`, and `AppleTourOverlay`.
+- `ui/screens/SplashScreen.kt`: adaptive boot splash screen.
+- `ui/screens/OnboardingSheet.kt`: Welcome sheet and 3-step inset grouped
+  survey.
+- `ui/screens/SettingsSheet.kt`: camera permission status, tour replay, and
+  app details.
 - `ui/screens/HomeScreen.kt`: large title library, search bar, category filter,
-  and inset grouped list.
+  settings trigger, inset grouped list, and expanding FAB.
 - `ui/screens/AddDocumentSheet.kt`: capture, upload, offline OCR status, and
   review sheet.
 - `ui/screens/ViewerScreen.kt`: viewer with info, edit, action sheet, and
   delete alert.
-- `ui/previews/DocWalletPreviews.kt`: Light and Dark Mode `@Preview` suite.
+- `ui/previews/InstantDocsPreviews.kt`: Light and Dark Mode `@Preview` suite.
 
-Tests live in `app/src/test/java/com/docwallet/app/SearchEngineTest.kt`,
-`app/src/test/java/com/docwallet/app/AppleDesignTokensTest.kt`, and
+Tests live in `app/src/test/java/com/instantdocs/app/SearchEngineTest.kt`,
+`app/src/test/java/com/instantdocs/app/AppleDesignTokensTest.kt`,
+`app/src/test/java/com/instantdocs/app/OnboardingFlowTest.kt`, and
 `scripts/test_bump_version.py`.
 
 ## Setup and commands

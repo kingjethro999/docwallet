@@ -8,9 +8,11 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Changed
 
+- Renamed Android package ID and namespace to `com.instantdocs.app` (keeping
+  the repository name `docwallet`), set `Instant Docs` as the full app name,
+  and set `Docs` on both the main activity and launcher intent filter.
 - Renamed app branding to Instant Docs with installed Android launcher label
-  Docs (keeping `com.docwallet.app` so existing installs update in place),
-  and updated project and CI/release artifact names to `InstantDocs`.
+  Docs, and updated project and CI/release artifact names to `InstantDocs`.
 - Rebuilt the UI around Apple's Human Interface Guidelines (HIG) with Light,
   Dark, and Dark Elevated semantic surfaces, one steady brand orange accent
   derived from `icon.jpg` (no multi-color category switching), bundled offline
@@ -29,6 +31,21 @@ commit (`0.0.9 -> 0.1.0`, `0.99.9 -> 1.0.0`); see `AGENTS.md`. Run
 
 ### Added
 
+- Branded adaptive boot splash screen (`SplashScreen.kt`) with the app icon
+  and `Instant Docs` wordmark (`Instant` adapts to Light/Dark Mode, `Docs` uses
+  brand orange) plus Android 12+ system splash themes.
+- Runtime camera permission helper (`permissions.kt`) and safe denial fallback
+  with an `Open Settings` button in `AddDocumentSheet`, fixing the
+  `SecurityException` crash when tapping Scan without camera access.
+- First-time Apple HIG onboarding flow (`OnboardingSheet.kt`): What's New
+  Welcome sheet, 3-step inset grouped personalization survey with native
+  `AppleToggle` switch, persisted preferences (`onboarding.kt`), and unit tests
+  (`OnboardingFlowTest.kt`).
+- Contextual 4-step TipKit app tour (`AppleTipPopover`, `AppleTourOverlay`)
+  with non-blocking highlight rings, directional arrow beaks, `Skip`,
+  `Previous`, `Next`/`Done` actions, VoiceOver focus management, and replay
+  from `SettingsSheet.kt`.
+- Official Iconsax `setting-2` vector drawable (`ic_ax_setting.xml`).
 - Expanding bottom-right `+ New` floating action button that shrinks to `+` on
   scroll or screen touch, opens the Add Document sheet on tap, and opens a
   blurred Scan and Upload quick-action menu on long press.
