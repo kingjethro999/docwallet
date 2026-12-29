@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,7 +40,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -484,9 +487,10 @@ fun AddDocumentSheetContent(
                 AppleInsetGroupedSection(header = "Supported Documents") {
                     val supported =
                         listOf(
-                            "Identity" to "Driver’s license, NIN slip, national ID, passport",
-                            "School" to "Admission letters, student IDs, matric forms",
-                            "Receipt" to "Paper receipts, invoices, payment proofs",
+                            "Identity" to "Passports, driver's licenses, national IDs, visas",
+                            "Education" to "Diplomas, degrees, transcripts, course registrations",
+                            "Work" to "Contracts, offer letters, agreements, certificates",
+                            "Receipts" to "Invoices, tuition and exam fees, payment proofs",
                         )
                     supported.forEachIndexed { index, (cat, desc) ->
                         AppleListRow(
@@ -539,18 +543,22 @@ fun AddDocumentSheetContent(
                         }
                     }
                     AppleHairlineDivider()
+                    val replaceInteraction = remember { MutableInteractionSource() }
+                    val replacePressed by replaceInteraction.collectIsPressedAsState()
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = AppleSpacing.minTouchTarget)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                .background(
+                                    if (replacePressed && !saving) colors.systemFill else Color.Transparent,
+                                ).clickable(
+                                    interactionSource = replaceInteraction,
                                     indication = null,
                                     enabled = !saving,
                                     role = Role.Button,
                                     onClick = onReplaceClick,
-                                ),
+                                ).alpha(if (replacePressed && !saving) 0.35f else 1f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
@@ -625,16 +633,19 @@ fun AddDocumentSheetContent(
                             )
                         }
                         if (title.isNotEmpty()) {
+                            val clearInteraction = remember { MutableInteractionSource() }
+                            val clearPressed by clearInteraction.collectIsPressedAsState()
                             Box(
                                 modifier =
                                     Modifier
-                                        .size(32.dp)
+                                        .size(AppleSpacing.minTouchTarget)
                                         .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
+                                            interactionSource = clearInteraction,
                                             indication = null,
                                             role = Role.Button,
                                             onClick = { onTitleChange("") },
-                                        ).semantics { contentDescription = "Clear title" },
+                                        ).alpha(if (clearPressed) 0.25f else 1f)
+                                        .semantics { contentDescription = "Clear title" },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

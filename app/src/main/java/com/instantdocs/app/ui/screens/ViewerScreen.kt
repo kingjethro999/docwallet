@@ -15,6 +15,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -65,6 +68,7 @@ import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
 import com.instantdocs.app.previewBitmap
+import com.instantdocs.app.shareDocument
 import com.instantdocs.app.ui.components.AppleActionSheet
 import com.instantdocs.app.ui.components.AppleActivityIndicator
 import com.instantdocs.app.ui.components.AppleAlertAction
@@ -97,6 +101,7 @@ fun ViewerScreen(
     onRenamed: (String, String) -> Unit,
     onDeleted: () -> Unit,
 ) {
+    val context = LocalContext.current
     LaunchedEffect(doc.id) { onShown(doc) }
 
     val bmp by produceState<Bitmap?>(null, doc.id) {
@@ -111,6 +116,7 @@ fun ViewerScreen(
         bitmap = bmp,
         isLoading = bmp == null,
         onBack = onBack,
+        onShare = { shareDocument(context, store, doc) },
         onRenamed = onRenamed,
         onDeleted = onDeleted,
     )
@@ -125,6 +131,7 @@ fun ViewerScreenContent(
     onRenamed: (String, String) -> Unit,
     onDeleted: () -> Unit,
     modifier: Modifier = Modifier,
+    onShare: () -> Unit = {},
 ) {
     val colors = AppleTheme.colors
     val reduceMotion = AppleTheme.reduceMotion
@@ -289,6 +296,11 @@ fun ViewerScreenContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         AppleNavIconButton(
+                            icon = AppleSymbols.Share,
+                            contentDescription = "Share document",
+                            onClick = onShare,
+                        )
+                        AppleNavIconButton(
                             icon = AppleSymbols.InfoCircle,
                             contentDescription = "Document info",
                             onClick = { showInfoSheet = true },
@@ -384,6 +396,10 @@ fun ViewerScreenContent(
             title = doc.title,
             actions =
                 listOf(
+                    AppleSheetAction("Share Document", onClick = {
+                        showActionSheet = false
+                        onShare()
+                    }),
                     AppleSheetAction("Edit Details", onClick = {
                         showActionSheet = false
                         showEditSheet = true
@@ -413,7 +429,7 @@ fun ViewerScreenContent(
                         onClick = { showDeleteDialog = false },
                     ),
                     AppleAlertAction(
-                        label = "Delete",
+                        label = "Delete Document",
                         isDestructive = true,
                         onClick = {
                             showDeleteDialog = false
@@ -566,16 +582,19 @@ private fun EditDetailsSheet(
                                 .semantics { contentDescription = "Document title" },
                     )
                     if (title.isNotEmpty()) {
+                        val clearInteraction = remember { MutableInteractionSource() }
+                        val clearPressed by clearInteraction.collectIsPressedAsState()
                         Box(
                             modifier =
                                 Modifier
-                                    .size(32.dp)
+                                    .size(AppleSpacing.minTouchTarget)
                                     .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
+                                        interactionSource = clearInteraction,
                                         indication = null,
                                         role = Role.Button,
                                         onClick = { title = "" },
-                                    ).semantics { contentDescription = "Clear title" },
+                                    ).alpha(if (clearPressed) 0.25f else 1f)
+                                    .semantics { contentDescription = "Clear title" },
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(

@@ -33,14 +33,14 @@ object AppTour {
                 target = TourTarget.SearchBar,
                 title = "Search by What It Says",
                 body =
-                    "Type plain words like admission letter or NIN slip. " +
+                    "Type plain words like diploma, contract, or exam receipt. " +
                         "Offline OCR searches inside every saved file.",
                 icon = AppleSymbols.MagnifyingGlass,
             ),
             TourStep(
                 target = TourTarget.CategoryFilter,
                 title = "Filter by Category",
-                body = "Jump straight to Identity, School, Receipt, or Other documents in one tap.",
+                body = "Jump straight to Identity, Education, Work, Receipts, or Other documents in one tap.",
                 icon = AppleSymbols.DocText,
             ),
             TourStep(

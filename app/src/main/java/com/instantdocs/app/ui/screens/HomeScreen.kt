@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -50,7 +54,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -66,6 +70,10 @@ import com.instantdocs.app.DocStore
 import com.instantdocs.app.SearchEngine
 import com.instantdocs.app.TourTarget
 import com.instantdocs.app.previewBitmap
+import com.instantdocs.app.shareDocument
+import com.instantdocs.app.ui.components.AppleActionSheet
+import com.instantdocs.app.ui.components.AppleAlertAction
+import com.instantdocs.app.ui.components.AppleAlertDialog
 import com.instantdocs.app.ui.components.AppleContentUnavailable
 import com.instantdocs.app.ui.components.AppleExpandingFab
 import com.instantdocs.app.ui.components.AppleFabAction
@@ -76,7 +84,7 @@ import com.instantdocs.app.ui.components.AppleListRow
 import com.instantdocs.app.ui.components.AppleNavIconButton
 import com.instantdocs.app.ui.components.AppleNavigationBar
 import com.instantdocs.app.ui.components.AppleSearchBar
-import com.instantdocs.app.ui.components.AppleSegmentedControl
+import com.instantdocs.app.ui.components.AppleSheetAction
 import com.instantdocs.app.ui.components.AppleTourOverlay
 import com.instantdocs.app.ui.components.DocThumbnail
 import com.instantdocs.app.ui.icons.AppleSymbols
@@ -111,8 +119,10 @@ fun HomeScreen(
     onTourNext: () -> Unit = {},
     onTourPrevious: () -> Unit = {},
     onTourSkip: () -> Unit = {},
+    onDeleteDoc: (DocItem) -> Unit = {},
     onOpen: (DocItem) -> Unit,
 ) {
+    val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
 
     HomeScreenContent(
@@ -129,6 +139,8 @@ fun HomeScreen(
         onTourNext = onTourNext,
         onTourPrevious = onTourPrevious,
         onTourSkip = onTourSkip,
+        onShareDoc = { shareDocument(context, store, it) },
+        onDeleteDoc = onDeleteDoc,
         onOpen = onOpen,
         thumbnailContent = { doc ->
             val bmp by produceState<Bitmap?>(null, doc.id) {
@@ -159,6 +171,8 @@ fun HomeScreenContent(
     onTourNext: () -> Unit = {},
     onTourPrevious: () -> Unit = {},
     onTourSkip: () -> Unit = {},
+    onShareDoc: (DocItem) -> Unit = {},
+    onDeleteDoc: (DocItem) -> Unit = {},
     initialFabExpanded: Boolean = true,
     initialFabMenuOpen: Boolean = false,
     thumbnailContent: @Composable (DocItem) -> Unit = { doc -> DocThumbnail(doc = doc, bitmap = null) },
@@ -166,7 +180,9 @@ fun HomeScreenContent(
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
     val reduceMotion = AppleTheme.reduceMotion
-    val fontScale = LocalDensity.current.fontScale
+
+    var contextDoc by remember { mutableStateOf<DocItem?>(null) }
+    var deleteConfirmDoc by remember { mutableStateOf<DocItem?>(null) }
 
     val listState = rememberLazyListState()
     val scrolled by remember {
@@ -350,19 +366,11 @@ fun HomeScreenContent(
                                                 )
                                         },
                             ) {
-                                if (fontScale > 1.3f) {
-                                    AccessibleCategoryFilterRow(
-                                        options = FILTER_OPTIONS,
-                                        selectedIndex = selectedIndex,
-                                        onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
-                                    )
-                                } else {
-                                    AppleSegmentedControl(
-                                        options = FILTER_OPTIONS,
-                                        selectedIndex = selectedIndex,
-                                        onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
-                                    )
-                                }
+                                CategoryFilterBar(
+                                    options = FILTER_OPTIONS,
+                                    selectedIndex = selectedIndex,
+                                    onSelected = { onCategoryChange(FILTER_OPTIONS[it]) },
+                                )
                             }
                             Spacer(Modifier.height(AppleSpacing.sectionGap))
                         }
@@ -383,8 +391,8 @@ fun HomeScreenContent(
                                     icon = AppleSymbols.DocText,
                                     title = "No Documents",
                                     description =
-                                        "Scan or import IDs, admission letters, and receipts. " +
-                                            "Everything stays offline on this device.",
+                                        "Scan or import IDs, certificates, contracts, and receipts " +
+                                            "so they stay organized and ready offline.",
                                     actionLabel = "Add Document",
                                     onAction = onAdd,
                                 )
@@ -426,6 +434,7 @@ fun HomeScreenContent(
                                 results.forEachIndexed { index, doc ->
                                     AppleListRow(
                                         onClick = { onOpen(doc) },
+                                        onLongClick = { contextDoc = doc },
                                         showChevron = true,
                                         verticalPadding = 10.dp,
                                         leading = { thumbnailContent(doc) },
@@ -571,16 +580,64 @@ fun HomeScreenContent(
             )
         }
     }
+
+    contextDoc?.let { doc ->
+        AppleActionSheet(
+            title = doc.title,
+            actions =
+                listOf(
+                    AppleSheetAction("Open Document", onClick = {
+                        contextDoc = null
+                        onOpen(doc)
+                    }),
+                    AppleSheetAction("Share Document", onClick = {
+                        contextDoc = null
+                        onShareDoc(doc)
+                    }),
+                    AppleSheetAction("Delete Document", isDestructive = true, onClick = {
+                        contextDoc = null
+                        deleteConfirmDoc = doc
+                    }),
+                ),
+            onDismissRequest = { contextDoc = null },
+        )
+    }
+
+    deleteConfirmDoc?.let { doc ->
+        AppleAlertDialog(
+            title = "Delete Document?",
+            message = "\"${doc.title}\" will be permanently removed from this device.",
+            actions =
+                listOf(
+                    AppleAlertAction(
+                        label = "Cancel",
+                        isPreferred = true,
+                        onClick = { deleteConfirmDoc = null },
+                    ),
+                    AppleAlertAction(
+                        label = "Delete Document",
+                        isDestructive = true,
+                        onClick = {
+                            deleteConfirmDoc = null
+                            onDeleteDoc(doc)
+                        },
+                    ),
+                ),
+            onDismissRequest = { deleteConfirmDoc = null },
+        )
+    }
 }
 
 @Composable
-private fun AccessibleCategoryFilterRow(
+private fun CategoryFilterBar(
     options: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
+    val reduceMotion = AppleTheme.reduceMotion
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier =
             Modifier
@@ -590,18 +647,39 @@ private fun AccessibleCategoryFilterRow(
     ) {
         options.forEachIndexed { index, title ->
             val isSelected = index == selectedIndex
+            val interactionSource = remember { MutableInteractionSource() }
+            val pressed by interactionSource.collectIsPressedAsState()
+            val pillScale by animateFloatAsState(
+                targetValue = if (pressed && !reduceMotion) 0.96f else 1f,
+                animationSpec = if (reduceMotion) tween(0) else AppleMotion.pressSpring(),
+                label = "filterPillScale_$index",
+            )
+            val pillAlpha by animateFloatAsState(
+                targetValue = if (pressed) 0.72f else 1f,
+                animationSpec = if (pressed) tween(0) else tween(140),
+                label = "filterPillAlpha_$index",
+            )
             Box(
                 modifier =
                     Modifier
-                        .clip(AppleRadii.pill)
+                        .graphicsLayer {
+                            scaleX = pillScale
+                            scaleY = pillScale
+                        }.clip(AppleRadii.pill)
                         .background(if (isSelected) colors.accentFill else colors.tertiarySystemFill)
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = interactionSource,
                             indication = null,
                             role = Role.Tab,
-                            onClick = { onSelected(index) },
-                        ).semantics { selected = isSelected }
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                            onClick = {
+                                if (!isSelected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onSelected(index)
+                            },
+                        ).alpha(pillAlpha)
+                        .semantics { selected = isSelected }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

@@ -325,7 +325,9 @@ private fun WelcomeStepBody() {
         )
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Keep important IDs, letters, and receipts ready to show offline.",
+            text =
+                "Keep your IDs, certificates, contracts, and receipts " +
+                    "organized, searchable, and ready to share offline.",
             style = typography.body,
             color = colors.secondaryLabel,
             textAlign = TextAlign.Center,
@@ -348,9 +350,9 @@ private fun WelcomeStepBody() {
                 description = "On-device OCR reads your files so plain wording finds them in seconds.",
             )
             WelcomeValueRow(
-                icon = AppleSymbols.DocText,
-                title = "Always Ready Full Screen",
-                description = "Pinch to zoom cleanly, manage details, and keep every file private on this phone.",
+                icon = AppleSymbols.Share,
+                title = "View & Share in One Tap",
+                description = "Open any file full screen, share clean copies anytime, and keep originals private offline.",
             )
         }
     }

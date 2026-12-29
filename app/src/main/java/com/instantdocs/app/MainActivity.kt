@@ -184,6 +184,9 @@ private fun App() {
                                 onboardingData = updated
                                 onboardingPrefs.save(updated)
                             },
+                            onDeleteDoc = { doc ->
+                                docs = store.delete(docs, doc.id)
+                            },
                             onOpen = { screen = Screen.Viewer(it.id) },
                         )
 
