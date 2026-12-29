@@ -25,8 +25,8 @@ android {
         applicationId = "com.instantdocs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 76
-        versionName = "0.7.6"
+        versionCode = 77
+        versionName = "0.7.7"
     }
 
     signingConfigs {

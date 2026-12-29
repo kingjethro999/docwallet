@@ -1,5 +1,6 @@
 package com.instantdocs.app.ui.screens
 
+import android.Manifest
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -56,7 +57,9 @@ import androidx.core.content.FileProvider
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
+import com.instantdocs.app.hasCameraPermission
 import com.instantdocs.app.ocrText
+import com.instantdocs.app.openAppSettings
 import com.instantdocs.app.previewBitmap
 import com.instantdocs.app.suggestTitle
 import com.instantdocs.app.ui.components.AppleActivityIndicator
@@ -66,6 +69,7 @@ import com.instantdocs.app.ui.components.AppleInlineBanner
 import com.instantdocs.app.ui.components.AppleInsetGroupedSection
 import com.instantdocs.app.ui.components.AppleListRow
 import com.instantdocs.app.ui.components.AppleNavTextButton
+import com.instantdocs.app.ui.components.AppleSecondaryButton
 import com.instantdocs.app.ui.components.AppleSheetContainer
 import com.instantdocs.app.ui.icons.AppleSymbols
 import com.instantdocs.app.ui.theme.AppleRadii
@@ -103,6 +107,7 @@ fun AddDocumentSheet(
     var ocrTextState by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var showSettingsAction by remember { mutableStateOf(false) }
     var autoLaunched by remember(initialMode) { mutableStateOf(false) }
 
     val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
@@ -149,11 +154,38 @@ fun AddDocumentSheet(
             }
         }
 
+    fun launchCameraInternal() {
+        try {
+            showSettingsAction = false
+            error = null
+            val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
+            pendingFile = f
+            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+            cameraLauncher.launch(uri)
+        } catch (_: Exception) {
+            pendingFile = null
+            error = "Unable to open camera on this device."
+        }
+    }
+
+    val cameraPermissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                launchCameraInternal()
+            } else {
+                error =
+                    "Camera permission is needed to scan documents. " +
+                    "Enable it in Settings or import a photo or PDF."
+                showSettingsAction = true
+            }
+        }
+
     fun launchCamera() {
-        val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
-        pendingFile = f
-        val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
-        cameraLauncher.launch(uri)
+        if (hasCameraPermission(context)) {
+            launchCameraInternal()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
     }
 
     val docLauncher =
@@ -229,6 +261,8 @@ fun AddDocumentSheet(
         ocrComplete = !ocrReading && ocrTextState.isNotBlank(),
         saving = saving,
         error = error,
+        showSettingsAction = showSettingsAction,
+        onOpenSettings = { openAppSettings(context) },
         onTitleChange = { title = it },
         onCategoryChange = { category = it },
         onScanClick = { launchCamera() },
@@ -237,6 +271,7 @@ fun AddDocumentSheet(
             pendingFile = null
             ocrTextState = ""
             error = null
+            showSettingsAction = false
         },
         onCancel = onDismiss,
         onSave = {
@@ -287,6 +322,8 @@ fun AddDocumentSheetContent(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    showSettingsAction: Boolean = false,
+    onOpenSettings: () -> Unit = {},
 ) {
     val colors = AppleTheme.colors
     val typography = AppleTheme.typography
@@ -601,6 +638,14 @@ fun AddDocumentSheetContent(
                     isError = true,
                     modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
                 )
+                if (showSettingsAction) {
+                    Spacer(Modifier.height(12.dp))
+                    AppleSecondaryButton(
+                        label = "Open Settings",
+                        onClick = onOpenSettings,
+                        modifier = Modifier.padding(horizontal = AppleSpacing.screenMargin),
+                    )
+                }
             }
         }
     }
