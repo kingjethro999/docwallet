@@ -1,8 +1,13 @@
 package com.docwallet.app.ui.screens
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,8 +28,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -32,7 +39,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,19 +59,23 @@ import com.docwallet.app.DocStore
 import com.docwallet.app.SearchEngine
 import com.docwallet.app.previewBitmap
 import com.docwallet.app.ui.components.AppleContentUnavailable
+import com.docwallet.app.ui.components.AppleExpandingFab
+import com.docwallet.app.ui.components.AppleFabAction
+import com.docwallet.app.ui.components.AppleFabActionMenu
 import com.docwallet.app.ui.components.AppleHairlineDivider
 import com.docwallet.app.ui.components.AppleInsetGroupedSection
 import com.docwallet.app.ui.components.AppleListRow
-import com.docwallet.app.ui.components.AppleNavIconButton
 import com.docwallet.app.ui.components.AppleNavigationBar
 import com.docwallet.app.ui.components.AppleSearchBar
 import com.docwallet.app.ui.components.AppleSegmentedControl
 import com.docwallet.app.ui.components.DocThumbnail
 import com.docwallet.app.ui.icons.AppleSymbols
+import com.docwallet.app.ui.theme.AppleMotion
 import com.docwallet.app.ui.theme.AppleRadii
 import com.docwallet.app.ui.theme.AppleSpacing
 import com.docwallet.app.ui.theme.AppleTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -79,6 +94,8 @@ fun HomeScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     onAdd: () -> Unit,
+    onQuickScan: () -> Unit = {},
+    onQuickUpload: () -> Unit = {},
     onOpen: (DocItem) -> Unit,
 ) {
     var selectedCategory by remember { mutableStateOf("All") }
@@ -90,6 +107,8 @@ fun HomeScreen(
         onQueryChange = onQueryChange,
         onCategoryChange = { selectedCategory = it },
         onAdd = onAdd,
+        onQuickScan = onQuickScan,
+        onQuickUpload = onQuickUpload,
         onOpen = onOpen,
         thumbnailContent = { doc ->
             val bmp by produceState<Bitmap?>(null, doc.id) {
@@ -113,6 +132,10 @@ fun HomeScreenContent(
     onAdd: () -> Unit,
     onOpen: (DocItem) -> Unit,
     modifier: Modifier = Modifier,
+    onQuickScan: () -> Unit = {},
+    onQuickUpload: () -> Unit = {},
+    initialFabExpanded: Boolean = true,
+    initialFabMenuOpen: Boolean = false,
     thumbnailContent: @Composable (DocItem) -> Unit = { doc -> DocThumbnail(doc = doc, bitmap = null) },
 ) {
     val colors = AppleTheme.colors
@@ -131,6 +154,38 @@ fun HomeScreenContent(
         animationSpec = tween(durationMillis = if (reduceMotion) 0 else 140),
         label = "largeTitleAlpha",
     )
+
+    var fabExpanded by remember { mutableStateOf(initialFabExpanded) }
+    var fabMenuOpen by remember { mutableStateOf(initialFabMenuOpen) }
+    var interactionTick by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            fabExpanded = false
+            interactionTick++
+        }
+    }
+
+    LaunchedEffect(query) {
+        if (query.isNotEmpty()) {
+            fabExpanded = false
+        }
+    }
+
+    LaunchedEffect(interactionTick, listState.isScrollInProgress, fabMenuOpen, query) {
+        if (!listState.isScrollInProgress && !fabMenuOpen && query.isEmpty() && !fabExpanded) {
+            delay(2500L)
+            fabExpanded = true
+        }
+    }
+
+    val menuBlur by animateDpAsState(
+        targetValue = if (fabMenuOpen) 12.dp else 0.dp,
+        animationSpec = tween(durationMillis = if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 200),
+        label = "fabMenuBlur",
+    )
+
+    BackHandler(enabled = fabMenuOpen) { fabMenuOpen = false }
 
     val results =
         remember(docs, query, selectedCategory) {
@@ -157,18 +212,27 @@ fun HomeScreenContent(
                 .fillMaxSize()
                 .background(colors.systemGroupedBackground),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .blur(menuBlur)
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (event.type == PointerEventType.Press) {
+                                    fabExpanded = false
+                                    interactionTick++
+                                }
+                            }
+                        }
+                    },
+        ) {
             AppleNavigationBar(
                 title = "Documents",
                 scrolled = scrolled,
                 titleVisible = scrolled,
-                trailingContent = {
-                    AppleNavIconButton(
-                        icon = AppleSymbols.Plus,
-                        contentDescription = "Add document",
-                        onClick = onAdd,
-                    )
-                },
             )
 
             LazyColumn(
@@ -178,7 +242,7 @@ fun HomeScreenContent(
                         .fillMaxWidth()
                         .weight(1f)
                         .navigationBarsPadding(),
-                contentPadding = PaddingValues(bottom = 32.dp),
+                contentPadding = PaddingValues(bottom = 104.dp),
             ) {
                 item(key = "header") {
                     Column(
@@ -338,6 +402,72 @@ fun HomeScreenContent(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = fabMenuOpen,
+            enter = fadeIn(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 180)),
+            exit = fadeOut(tween(if (reduceMotion) AppleMotion.REDUCED_FADE_MS else 140)),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(colors.scrim)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { fabMenuOpen = false },
+                        ),
+            )
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = AppleSpacing.screenMargin, bottom = AppleSpacing.screenMargin),
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            AppleFabActionMenu(
+                visible = fabMenuOpen,
+                actions =
+                    listOf(
+                        AppleFabAction(
+                            label = "Scan",
+                            icon = AppleSymbols.Scanner,
+                            onClick = {
+                                fabMenuOpen = false
+                                onQuickScan()
+                            },
+                        ),
+                        AppleFabAction(
+                            label = "Upload",
+                            icon = AppleSymbols.DocumentUpload,
+                            onClick = {
+                                fabMenuOpen = false
+                                onQuickUpload()
+                            },
+                        ),
+                    ),
+            )
+            AppleExpandingFab(
+                expanded = fabExpanded,
+                menuOpen = fabMenuOpen,
+                onClick = {
+                    if (fabMenuOpen) {
+                        fabMenuOpen = false
+                    } else {
+                        onAdd()
+                    }
+                },
+                onLongClick = {
+                    fabExpanded = false
+                    fabMenuOpen = true
+                },
+            )
         }
     }
 }
