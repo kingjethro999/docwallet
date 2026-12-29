@@ -1381,7 +1381,7 @@ fun DocThumbnail(
 
 data class AppleFabAction(
     val label: String,
-    @DrawableRes val icon: Int,
+    @param:DrawableRes val icon: Int,
     val onClick: () -> Unit,
 )
 

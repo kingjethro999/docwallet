@@ -166,7 +166,11 @@ fun ViewerScreenContent(
     val hasOverlaySheet = showInfoSheet || showEditSheet
     val viewerBlur by animateDpAsState(
         targetValue = if (hasOverlaySheet) 14.dp else 0.dp,
-        animationSpec = tweenOrZero(reduceMotion).let { androidx.compose.animation.core.tween(it.durationMillis) },
+        animationSpec =
+            tweenOrZero(reduceMotion).let {
+                androidx.compose.animation.core
+                    .tween(it.durationMillis)
+            },
         label = "viewerBlur",
     )
 
@@ -196,113 +200,113 @@ fun ViewerScreenContent(
                         )
                     },
         ) {
-        // Document canvas
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                bitmap != null -> {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = doc.title,
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
-                                    translationX = offsetX
-                                    translationY = offsetY
-                                }.transformable(transformState),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-                isLoading -> {
-                    AppleActivityIndicator(
-                        color = if (showChrome) colors.secondaryLabel else Color.White,
-                        size = 26.dp,
-                    )
-                }
-                else -> {
-                    Icon(
-                        painter = painterResource(categorySymbol(doc.category)),
-                        contentDescription = doc.title,
-                        tint = categoryColor(doc.category),
-                        modifier = Modifier.size(64.dp),
-                    )
+            // Document canvas
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    bitmap != null -> {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = doc.title,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = scale
+                                        scaleY = scale
+                                        translationX = offsetX
+                                        translationY = offsetY
+                                    }.transformable(transformState),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    isLoading -> {
+                        AppleActivityIndicator(
+                            color = if (showChrome) colors.secondaryLabel else Color.White,
+                            size = 26.dp,
+                        )
+                    }
+                    else -> {
+                        Icon(
+                            painter = painterResource(categorySymbol(doc.category)),
+                            contentDescription = doc.title,
+                            tint = categoryColor(doc.category),
+                            modifier = Modifier.size(64.dp),
+                        )
+                    }
                 }
             }
-        }
 
-        // Top translucent navigation bar
-        AnimatedVisibility(
-            visible = showChrome,
-            enter = fadeIn(tweenOrZero(reduceMotion)),
-            exit = fadeOut(tweenOrZero(reduceMotion)),
-            modifier = Modifier.align(Alignment.TopCenter),
-        ) {
-            AppleNavigationBar(
-                title = doc.title,
-                subtitle = "${doc.category} · ${formatDocDate(doc.createdAt)}",
-                scrolled = true,
-                transparentWhenTop = false,
-                leadingContent = {
-                    AppleNavBackButton(label = "Back", onClick = onBack)
-                },
-                trailingContent = {
-                    AppleNavIconButton(
-                        icon = AppleSymbols.EllipsisCircle,
-                        contentDescription = "Document actions",
-                        onClick = { showActionSheet = true },
-                    )
-                },
-            )
-        }
-
-        // Bottom translucent iOS Quick Look toolbar
-        AnimatedVisibility(
-            visible = showChrome,
-            enter = fadeIn(tweenOrZero(reduceMotion)),
-            exit = fadeOut(tweenOrZero(reduceMotion)),
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(colors.barChrome),
+            // Top translucent navigation bar
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn(tweenOrZero(reduceMotion)),
+                exit = fadeOut(tweenOrZero(reduceMotion)),
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
-                AppleHairlineDivider()
-                Row(
+                AppleNavigationBar(
+                    title = doc.title,
+                    subtitle = "${doc.category} · ${formatDocDate(doc.createdAt)}",
+                    scrolled = true,
+                    transparentWhenTop = false,
+                    leadingContent = {
+                        AppleNavBackButton(label = "Back", onClick = onBack)
+                    },
+                    trailingContent = {
+                        AppleNavIconButton(
+                            icon = AppleSymbols.EllipsisCircle,
+                            contentDescription = "Document actions",
+                            onClick = { showActionSheet = true },
+                        )
+                    },
+                )
+            }
+
+            // Bottom translucent iOS Quick Look toolbar
+            AnimatedVisibility(
+                visible = showChrome,
+                enter = fadeIn(tweenOrZero(reduceMotion)),
+                exit = fadeOut(tweenOrZero(reduceMotion)),
+                modifier = Modifier.align(Alignment.BottomCenter),
+            ) {
+                Column(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .height(AppleSpacing.toolbarHeight)
-                            .padding(horizontal = 24.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                            .background(colors.barChrome),
                 ) {
-                    AppleNavIconButton(
-                        icon = AppleSymbols.InfoCircle,
-                        contentDescription = "Document info",
-                        onClick = { showInfoSheet = true },
-                    )
-                    AppleNavIconButton(
-                        icon = AppleSymbols.Pencil,
-                        contentDescription = "Edit details",
-                        onClick = { showEditSheet = true },
-                    )
-                    AppleNavIconButton(
-                        icon = AppleSymbols.Trash,
-                        contentDescription = "Delete document",
-                        tint = colors.destructiveText,
-                        onClick = { showDeleteDialog = true },
-                    )
+                    AppleHairlineDivider()
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .height(AppleSpacing.toolbarHeight)
+                                .padding(horizontal = 24.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AppleNavIconButton(
+                            icon = AppleSymbols.InfoCircle,
+                            contentDescription = "Document info",
+                            onClick = { showInfoSheet = true },
+                        )
+                        AppleNavIconButton(
+                            icon = AppleSymbols.Pencil,
+                            contentDescription = "Edit details",
+                            onClick = { showEditSheet = true },
+                        )
+                        AppleNavIconButton(
+                            icon = AppleSymbols.Trash,
+                            contentDescription = "Delete document",
+                            tint = colors.destructiveText,
+                            onClick = { showDeleteDialog = true },
+                        )
+                    }
                 }
             }
-        }
         }
 
         // Dimming scrim behind Info / Edit sheets
