@@ -1,6 +1,5 @@
 package com.instantdocs.app.ui.screens
 
-import android.Manifest
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -54,13 +53,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import com.instantdocs.app.CameraPermissionStatus
 import com.instantdocs.app.Categories
 import com.instantdocs.app.DocItem
 import com.instantdocs.app.DocStore
-import com.instantdocs.app.hasCameraPermission
 import com.instantdocs.app.ocrText
-import com.instantdocs.app.openAppSettings
 import com.instantdocs.app.previewBitmap
+import com.instantdocs.app.rememberCameraPermissionController
 import com.instantdocs.app.suggestTitle
 import com.instantdocs.app.ui.components.AppleActivityIndicator
 import com.instantdocs.app.ui.components.AppleCategoryBadge
@@ -108,6 +107,7 @@ fun AddDocumentSheet(
     var saving by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var showSettingsAction by remember { mutableStateOf(false) }
+    var pendingScanAfterSettings by remember { mutableStateOf(false) }
     var autoLaunched by remember(initialMode) { mutableStateOf(false) }
 
     val capturesDir = remember { File(context.cacheDir, "captures").apply { mkdirs() } }
@@ -157,6 +157,7 @@ fun AddDocumentSheet(
     fun launchCameraInternal() {
         try {
             showSettingsAction = false
+            pendingScanAfterSettings = false
             error = null
             val f = File(capturesDir, "capture_${System.currentTimeMillis()}.jpg")
             pendingFile = f
@@ -168,23 +169,53 @@ fun AddDocumentSheet(
         }
     }
 
-    val cameraPermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                launchCameraInternal()
-            } else {
-                error =
-                    "Camera permission is needed to scan documents. " +
-                    "Enable it in Settings or import a photo or PDF."
-                showSettingsAction = true
-            }
+    val cameraPermission =
+        rememberCameraPermissionController(
+            onPermissionResult = { granted, status ->
+                if (granted) {
+                    launchCameraInternal()
+                } else {
+                    showSettingsAction = true
+                    error =
+                        if (status == CameraPermissionStatus.PermanentlyDenied) {
+                            "Camera access is turned off in Android Settings. " +
+                                "Open Settings to allow scanning, or import a photo or PDF."
+                        } else {
+                            "Camera permission is needed to scan documents. " +
+                                "Allow it or import a photo or PDF."
+                        }
+                }
+            },
+            onReturnedFromSettings = { granted ->
+                if (granted) {
+                    error = null
+                    showSettingsAction = false
+                    if (pendingScanAfterSettings) {
+                        pendingScanAfterSettings = false
+                        launchCameraInternal()
+                    }
+                }
+            },
+        )
+
+    LaunchedEffect(cameraPermission.isGranted) {
+        if (cameraPermission.isGranted && showSettingsAction) {
+            error = null
+            showSettingsAction = false
         }
+    }
 
     fun launchCamera() {
-        if (hasCameraPermission(context)) {
-            launchCameraInternal()
-        } else {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        cameraPermission.refresh()
+        when (cameraPermission.status) {
+            CameraPermissionStatus.Granted -> launchCameraInternal()
+            CameraPermissionStatus.PermanentlyDenied -> {
+                showSettingsAction = true
+                error =
+                    "Camera access is turned off in Android Settings. " +
+                    "Open Settings to allow scanning, or import a photo or PDF."
+            }
+            CameraPermissionStatus.CanRequest -> cameraPermission.requestOrOpenSettings()
         }
     }
 
@@ -262,7 +293,10 @@ fun AddDocumentSheet(
         saving = saving,
         error = error,
         showSettingsAction = showSettingsAction,
-        onOpenSettings = { openAppSettings(context) },
+        onOpenSettings = {
+            pendingScanAfterSettings = true
+            cameraPermission.openSettings()
+        },
         onTitleChange = { title = it },
         onCategoryChange = { category = it },
         onScanClick = { launchCamera() },
