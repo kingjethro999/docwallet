@@ -27,8 +27,8 @@ android {
         applicationId = "com.instantdocs.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 109
-        versionName = "0.10.9"
+        versionCode = 110
+        versionName = "0.11.0"
         if (!enableAbiSplits) {
             ndk {
                 abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -83,7 +83,12 @@ android {
     }
     packaging {
         resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes +=
+                listOf(
+                    "/META-INF/{AL2.0,LGPL2.1}",
+                    "/META-INF/DEPENDENCIES",
+                    "/META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                )
         }
     }
 }
@@ -126,8 +131,15 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.2")
     // Local-only image loader (no network artifact)
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    // Bundled SQLite with FTS5, trigram, fts5vocab, and WAL across API 26-35
+    implementation("androidx.sqlite:sqlite-bundled:2.5.0")
+    // Offline multi-page PDF text-layer extractor (lazy-initialized off launch path)
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+    // Persistent background indexing and backfill queue
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("net.sf.kxml:kxml2:2.3.0")
+    testImplementation("org.xerial:sqlite-jdbc:3.49.1.0")
 }
