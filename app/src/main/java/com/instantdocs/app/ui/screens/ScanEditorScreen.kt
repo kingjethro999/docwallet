@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,8 +84,10 @@ import com.instantdocs.app.scanner.PdfBundler
 import com.instantdocs.app.scanner.ScanFilter
 import com.instantdocs.app.scanner.approxEquals
 import com.instantdocs.app.scanner.clampCornerMove
+import com.instantdocs.app.scanner.clampEdgeMove
 import com.instantdocs.app.scanner.computeFitRect
 import com.instantdocs.app.scanner.decodeOrientedBitmap
+import com.instantdocs.app.scanner.distanceToSegment
 import com.instantdocs.app.scanner.lerpQuad
 import com.instantdocs.app.scanner.rotateBitmapQuarterTurns
 import com.instantdocs.app.ui.components.AppleActivityIndicator
@@ -301,6 +304,9 @@ fun ScanEditorScreen(
                 title = if (pages.size > 1) "Page ${currentIndex + 1} of ${pages.size}" else "Adjust Corners",
                 isFullImage = isFull,
                 onQuadDrag = { next ->
+                    if (snapAnim.isRunning) {
+                        scope.launch { snapAnim.snapTo(1f) }
+                    }
                     displayQuad = next
                     updateActivePage { it.copy(quad = next) }
                 },
@@ -403,7 +409,10 @@ fun ScanCropStageContent(
     val haptics = LocalHapticFeedback.current
 
     var activeCorner by remember { mutableStateOf<Int?>(null) }
+    var activeEdge by remember { mutableStateOf<Int?>(null) }
     var dragFingerPos by remember { mutableStateOf(Offset.Zero) }
+    val latestQuad by rememberUpdatedState(quad)
+    val latestOnQuadDrag by rememberUpdatedState(onQuadDrag)
     val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
 
     Column(
@@ -455,8 +464,9 @@ fun ScanCropStageContent(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .pointerInput(bitmap.width, bitmap.height, quad) {
-                                val touchRadiusPx = with(density) { 48.dp.toPx() }
+                            .pointerInput(bitmap.width, bitmap.height) {
+                                val cornerRadiusPx = with(density) { 56.dp.toPx() }
+                                val edgeRadiusPx = with(density) { 36.dp.toPx() }
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     val fit =
@@ -466,41 +476,88 @@ fun ScanCropStageContent(
                                             imageW = bitmap.width,
                                             imageH = bitmap.height,
                                         )
-                                    var pickedIdx: Int? = null
-                                    var bestDist = touchRadiusPx
-                                    quad.asList().forEachIndexed { idx, p ->
-                                        val (cx, cy) = fit.toCanvas(p)
-                                        val d = hypot(down.position.x - cx, down.position.y - cy)
-                                        if (d <= bestDist) {
-                                            bestDist = d
-                                            pickedIdx = idx
+                                    val startQuad = latestQuad
+                                    val startPts =
+                                        startQuad.asList().map { p ->
+                                            fit.toCanvas(p).let { Offset(it.first, it.second) }
+                                        }
+
+                                    var pickedCorner: Int? = null
+                                    var bestCornerDist = cornerRadiusPx
+                                    startPts.forEachIndexed { idx, pt ->
+                                        val d = hypot(down.position.x - pt.x, down.position.y - pt.y)
+                                        if (d <= bestCornerDist) {
+                                            bestCornerDist = d
+                                            pickedCorner = idx
                                         }
                                     }
 
-                                    val cornerIdx = pickedIdx ?: return@awaitEachGesture
+                                    var pickedEdge: Int? = null
+                                    if (pickedCorner == null) {
+                                        var bestEdgeDist = edgeRadiusPx
+                                        for (i in 0 until 4) {
+                                            val a = startPts[i]
+                                            val b = startPts[(i + 1) % 4]
+                                            val d =
+                                                distanceToSegment(
+                                                    down.position.x,
+                                                    down.position.y,
+                                                    a.x,
+                                                    a.y,
+                                                    b.x,
+                                                    b.y,
+                                                )
+                                            if (d <= bestEdgeDist) {
+                                                bestEdgeDist = d
+                                                pickedEdge = i
+                                            }
+                                        }
+                                    }
+
+                                    if (pickedCorner == null && pickedEdge == null) {
+                                        return@awaitEachGesture
+                                    }
+
                                     down.consume()
-                                    activeCorner = cornerIdx
+                                    activeCorner = pickedCorner
+                                    activeEdge = pickedEdge
                                     dragFingerPos = down.position
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
 
-                                    var latestQuad = quad
-                                    while (true) {
-                                        val event = awaitPointerEvent()
-                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (!change.pressed) {
-                                            activeCorner = null
-                                            break
+                                    val startNorm = fit.toNormalized(down.position.x, down.position.y)
+                                    var workingQuad = startQuad
+                                    try {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            change.consume()
+                                            dragFingerPos = change.position
+                                            val curNorm = fit.toNormalized(change.position.x, change.position.y)
+                                            if (pickedCorner != null) {
+                                                val clamped = clampCornerMove(workingQuad, pickedCorner, curNorm)
+                                                if (clamped != workingQuad) {
+                                                    workingQuad = clamped
+                                                    latestOnQuadDrag(clamped)
+                                                }
+                                            } else if (pickedEdge != null) {
+                                                val clamped =
+                                                    clampEdgeMove(
+                                                        startQuad,
+                                                        pickedEdge,
+                                                        curNorm.x - startNorm.x,
+                                                        curNorm.y - startNorm.y,
+                                                    )
+                                                if (clamped != workingQuad) {
+                                                    workingQuad = clamped
+                                                    latestOnQuadDrag(clamped)
+                                                }
+                                            }
                                         }
-                                        change.consume()
-                                        dragFingerPos = change.position
-                                        val norm = fit.toNormalized(change.position.x, change.position.y)
-                                        val clamped = clampCornerMove(latestQuad, cornerIdx, norm)
-                                        if (clamped != latestQuad) {
-                                            latestQuad = clamped
-                                            onQuadDrag(clamped)
-                                        }
+                                    } finally {
+                                        activeCorner = null
+                                        activeEdge = null
                                     }
-                                    activeCorner = null
                                 }
                             },
                 ) {
@@ -554,6 +611,57 @@ fun ScanCropStageContent(
                         color = colors.accent,
                         style = Stroke(width = lineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
+
+                    // Highlight active edge and draw midpoint edge grab pills.
+                    val edgePillHalf = with(density) { 11.dp.toPx() }
+                    val edgePillOuter = with(density) { 6.dp.toPx() }
+                    val edgePillInner = with(density) { 3.5.dp.toPx() }
+                    for (edgeIdx in 0 until 4) {
+                        val a = pts[edgeIdx]
+                        val b = pts[(edgeIdx + 1) % 4]
+                        val isEdgeActive = activeEdge == edgeIdx
+                        if (isEdgeActive) {
+                            drawLine(
+                                color = colors.accent,
+                                start = a,
+                                end = b,
+                                strokeWidth = with(density) { 4.dp.toPx() },
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        val dx = b.x - a.x
+                        val dy = b.y - a.y
+                        val len = hypot(dx, dy)
+                        if (len > edgePillHalf * 3f) {
+                            val ux = dx / len
+                            val uy = dy / len
+                            val mx = (a.x + b.x) * 0.5f
+                            val my = (a.y + b.y) * 0.5f
+                            val pStart = Offset(mx - ux * edgePillHalf, my - uy * edgePillHalf)
+                            val pEnd = Offset(mx + ux * edgePillHalf, my + uy * edgePillHalf)
+                            drawLine(
+                                color = Color.Black.copy(alpha = 0.35f),
+                                start = pStart,
+                                end = pEnd,
+                                strokeWidth = edgePillOuter + 2.5f,
+                                cap = StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = Color.White,
+                                start = pStart,
+                                end = pEnd,
+                                strokeWidth = edgePillOuter,
+                                cap = StrokeCap.Round,
+                            )
+                            drawLine(
+                                color = colors.accent,
+                                start = pStart,
+                                end = pEnd,
+                                strokeWidth = if (isEdgeActive) edgePillOuter - 1f else edgePillInner,
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                    }
 
                     // Circular corner handles.
                     val handleR = with(density) { 11.dp.toPx() }

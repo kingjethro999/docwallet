@@ -3,8 +3,10 @@ package com.instantdocs.app
 import com.instantdocs.app.scanner.NormPoint
 import com.instantdocs.app.scanner.NormalizedQuad
 import com.instantdocs.app.scanner.clampCornerMove
+import com.instantdocs.app.scanner.clampEdgeMove
 import com.instantdocs.app.scanner.computeFitRect
 import com.instantdocs.app.scanner.computeWarpedOutputSize
+import com.instantdocs.app.scanner.distanceToSegment
 import com.instantdocs.app.scanner.isStrictlyConvexQuad
 import com.instantdocs.app.scanner.orderQuadPoints
 import org.junit.Assert.assertEquals
@@ -131,5 +133,30 @@ class ScanGeometryTest {
         val roundTrip = fit.toNormalized(cx, cy)
         assertEquals(0.5f, roundTrip.x, 0.001f)
         assertEquals(0.25f, roundTrip.y, 0.001f)
+    }
+
+    @Test
+    fun clampEdgeMoveShiftsEdgeAndStaysConvexAndClamped() {
+        val start = NormalizedQuad.DefaultInset
+        val movedTop = clampEdgeMove(start, edgeIndex = 0, deltaX = 0f, deltaY = 0.15f)
+        assertTrue(isStrictlyConvexQuad(movedTop))
+        assertEquals(0.225f, movedTop.topLeft.y, 0.001f)
+        assertEquals(0.225f, movedTop.topRight.y, 0.001f)
+        assertEquals(start.bottomLeft.y, movedTop.bottomLeft.y, 0.001f)
+
+        val pushedPastBottom = clampEdgeMove(start, edgeIndex = 0, deltaX = 0f, deltaY = 0.95f)
+        assertTrue(isStrictlyConvexQuad(pushedPastBottom))
+
+        val movedLeftOut = clampEdgeMove(start, edgeIndex = 3, deltaX = -0.5f, deltaY = 0f)
+        assertTrue(isStrictlyConvexQuad(movedLeftOut))
+        assertEquals(0f, movedLeftOut.topLeft.x, 0.001f)
+        assertEquals(0f, movedLeftOut.bottomLeft.x, 0.001f)
+    }
+
+    @Test
+    fun distanceToSegmentMatchesPerpendicularAndEndpointDistances() {
+        assertEquals(5f, distanceToSegment(5f, 5f, 0f, 0f, 10f, 0f), 0.001f)
+        assertEquals(5f, distanceToSegment(-3f, 4f, 0f, 0f, 10f, 0f), 0.001f)
+        assertEquals(0f, distanceToSegment(5f, 0f, 0f, 0f, 10f, 0f), 0.001f)
     }
 }

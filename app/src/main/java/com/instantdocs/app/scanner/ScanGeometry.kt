@@ -160,8 +160,8 @@ fun orderQuadPoints(points: List<NormPoint>): NormalizedQuad {
  */
 fun isStrictlyConvexQuad(
     quad: NormalizedQuad,
-    minAreaFraction: Float = 0.02f,
-    minEdgeFraction: Float = 0.04f,
+    minAreaFraction: Float = 0.01f,
+    minEdgeFraction: Float = 0.03f,
 ): Boolean {
     val pts = quad.asList()
     for (i in 0 until 4) {
@@ -195,7 +195,7 @@ fun clampCornerMove(
     quad: NormalizedQuad,
     cornerIndex: Int,
     candidate: NormPoint,
-    minAreaFraction: Float = 0.02f,
+    minAreaFraction: Float = 0.01f,
 ): NormalizedQuad {
     if (cornerIndex !in 0..3) return quad
     val target = candidate.clamped()
@@ -224,6 +224,70 @@ fun clampCornerMove(
         }
     }
     return best
+}
+
+/**
+ * Shifts both corners of [edgeIndex] (0=top, 1=right, 2=bottom, 3=left) by
+ * ([deltaX], [deltaY]) in normalized space while keeping the quad strictly
+ * convex and inside [0f..1f].
+ */
+fun clampEdgeMove(
+    quad: NormalizedQuad,
+    edgeIndex: Int,
+    deltaX: Float,
+    deltaY: Float,
+    minAreaFraction: Float = 0.01f,
+): NormalizedQuad {
+    if (edgeIndex !in 0..3) return quad
+    val i1 = edgeIndex
+    val i2 = (edgeIndex + 1) % 4
+    val pts = quad.asList()
+    val p1 = pts[i1]
+    val p2 = pts[i2]
+
+    fun applyScale(t: Float): NormalizedQuad {
+        val n1 = NormPoint(p1.x + deltaX * t, p1.y + deltaY * t).clamped()
+        val n2 = NormPoint(p2.x + deltaX * t, p2.y + deltaY * t).clamped()
+        return quad.withCorner(i1, n1).withCorner(i2, n2)
+    }
+
+    val direct = applyScale(1f)
+    if (isStrictlyConvexQuad(direct, minAreaFraction = minAreaFraction, minEdgeFraction = 0.03f)) {
+        return direct
+    }
+    var low = 0f
+    var high = 1f
+    var best = quad
+    repeat(8) {
+        val mid = (low + high) * 0.5f
+        val trial = applyScale(mid)
+        if (isStrictlyConvexQuad(trial, minAreaFraction = minAreaFraction, minEdgeFraction = 0.03f)) {
+            best = trial
+            low = mid
+        } else {
+            high = mid
+        }
+    }
+    return best
+}
+
+/** Shortest Euclidean distance from point (px, py) to segment (ax, ay)-(bx, by). */
+fun distanceToSegment(
+    px: Float,
+    py: Float,
+    ax: Float,
+    ay: Float,
+    bx: Float,
+    by: Float,
+): Float {
+    val dx = bx - ax
+    val dy = by - ay
+    val lenSq = dx * dx + dy * dy
+    if (lenSq <= 1e-6f) return hypot(px - ax, py - ay)
+    val t = (((px - ax) * dx + (py - ay) * dy) / lenSq).coerceIn(0f, 1f)
+    val projX = ax + t * dx
+    val projY = ay + t * dy
+    return hypot(px - projX, py - projY)
 }
 
 /**
